@@ -1,0 +1,26 @@
+# Data Sources
+
+Nuclear Supply Atlas is public-data only.
+
+Allowed source categories:
+
+- regulator records and inspection reports,
+- public filings,
+- standards-body certification records,
+- open supplier directories,
+- company public websites and press releases,
+- public reactor/project databases,
+- contributor-created local notes clearly marked as user notes.
+
+Excluded source categories:
+
+- paid databases,
+- private audit files,
+- leaked procurement documents,
+- restricted or export-controlled technical details,
+- copyrighted source documents without redistribution permission,
+- automated scraping that has not been reviewed for terms and access patterns.
+
+v0.1 supports local CSV and JSON files. NRC, SEC EDGAR, ASME, and ANS adapters are present as explicit interfaces or local-file stubs, but automated scraping is intentionally out of scope.
+
+Source records should include title, source type, publisher, author when known, publication date when known, access date, URL or accession number, license note, and trust level.

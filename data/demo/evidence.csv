@@ -1,0 +1,7 @@
+id,relationship_id,source_id,evidence_type,quote,page_number,section_title,confidence_delta
+evidence:rel:demo:atlas-forge-large-forgings,rel:demo:atlas-forge-large-forgings,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,
+evidence:rel:demo:isotope-valves-capability,rel:demo:isotope-valves-capability,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,
+evidence:rel:demo:northstar-harbor-project,rel:demo:northstar-harbor-project,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,
+evidence:rel:demo:quality-lab-nqa1,rel:demo:quality-lab-nqa1,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,
+evidence:rel:demo:quality-lab-testing,rel:demo:quality-lab-testing,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,
+evidence:rel:demo:northstar-ic,rel:demo:northstar-ic,source:demo:synthetic-not-public-fact,demo,Synthetic demo claim for UI import confidence and evidence-panel testing.,,,

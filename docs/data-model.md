@@ -1,0 +1,38 @@
+# Data Model
+
+The app models the nuclear supply chain as nodes, edges, source documents, and evidence rows.
+
+## Nodes
+
+Supported node types include companies, subsidiaries, facilities, reactor projects, reactor designs, component categories, certifications, source documents, public securities, and countries or regions.
+
+Entity IDs are deterministic text IDs such as `company:atlas-forge-works`. Tickers are not used as entity IDs because tickers can change.
+
+## Relationships
+
+Relationship predicates include:
+
+- `supplies_to`
+- `contracted_by`
+- `certified_for`
+- `listed_capability`
+- `inspected_by`
+- `owns`
+- `operates`
+- `supplies_component`
+- `participates_in_project`
+- `uses_reactor_design`
+- `mentions`
+- `likely_related_to`
+
+Direct relationships and inferred relationships are separate. Inferred edges should use `likely_related_to` and are hidden by default in the graph UI.
+
+## Evidence
+
+Every non-demo relationship must have at least one evidence row. Evidence rows link a relationship to a source and can include a short quote, page number, section title, evidence type, and confidence delta.
+
+Demo rows may omit evidence only when they are explicitly scoped as `demo` and visually treated as unsupported.
+
+## Search
+
+The SQLite store builds an FTS5 `entity_search` table from entity names, aliases, descriptions, tickers, components, source titles, and watchlist notes.

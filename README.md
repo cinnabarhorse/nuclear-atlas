@@ -1,0 +1,85 @@
+# Nuclear Supply Atlas
+
+Nuclear Supply Atlas is an open-source native macOS app for exploring the nuclear supply chain as an evidence-backed graph. It is local-first: the SQLite database, imports, notes, watchlist, and exports stay on the Mac by default.
+
+The app is built for research workflows, not stock recommendations. It helps users inspect companies, components, certifications, projects, relationship confidence, and source evidence.
+
+## What v0.1 includes
+
+- Native SwiftUI macOS app with a three-column research layout.
+- SwiftUI Canvas graph with pan, zoom, search, selection, confidence filters, inferred-link filter, and relationship-type filters.
+- Local SQLite persistence through GRDB.swift.
+- Deterministic migrations for entities, aliases, components, certifications, sources, relationships, evidence, watchlist items, and FTS5 search.
+- CSV and JSON claim import with a human review queue.
+- Accepted import writes in a single SQLite transaction.
+- Node inspector, edge inspector, source evidence panel, component taxonomy, watchlist notes, and settings/export view.
+- Deterministic confidence scoring.
+- Synthetic demo dataset clearly marked as demo data.
+- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, watchlist persistence, and export.
+
+## Build and run
+
+```sh
+swift build
+swift run NuclearSupplyAtlas
+```
+
+Create a local macOS app bundle:
+
+```sh
+sh scripts/build-app.sh
+Build/NuclearSupplyAtlas.app/Contents/MacOS/NuclearSupplyAtlas
+```
+
+Run tests:
+
+```sh
+swift test
+```
+
+The app stores its default database at:
+
+```text
+~/Library/Application Support/Nuclear Supply Atlas/atlas.sqlite
+```
+
+## Data policy
+
+Only public, redistributable, source-backed metadata belongs in this repository.
+
+- Do not add paid database content.
+- Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.
+- Do not bundle source documents unless their license clearly allows redistribution.
+- Store source metadata as title, publisher, author, publication date, access date, URL, accession number, license note, and short evidence quote.
+- Every non-demo relationship must have at least one evidence row.
+- Inferred relationships must use `likely_related_to` and should be hidden by default.
+
+Application code is MIT licensed. Hand-created structured public facts and metadata are intended for CC BY 4.0 contribution, documented in [docs/contribution-guide.md](docs/contribution-guide.md).
+
+## Import format
+
+The app accepts local CSV and JSON claim drafts. A simple CSV import can use:
+
+```csv
+subject_name,predicate,object_name,component_name,source_title,source_url,publisher,evidence_type,quote,confidence_score
+Demo Pump Analytics,supplies_component,,Reactor coolant pump,Sample local CSV import,https://example.invalid/local-import,Nuclear Supply Atlas demo dataset,industry_directory,Synthetic row.,52
+```
+
+Imported claims are reviewed before database writes.
+
+## Project layout
+
+```text
+Sources/App              macOS app entry point
+Sources/CoreModels       domain models and enums
+Sources/GraphStore       GRDB migrations, repositories, demo seed, import/export persistence
+Sources/GraphEngine      graph snapshot, filters, force layout, pathfinding
+Sources/ImportPipeline   CSV/JSON imports, claim normalization, review queue
+Sources/DataSources      v0.1 source adapter stubs
+Sources/Scoring          confidence and source quality scoring
+Sources/Views            SwiftUI screens and graph canvas
+Sources/Utilities        deterministic IDs, URL normalization, CSV parsing, date parsing
+Tests                    unit and integration tests
+data                     demo package, schemas, dictionaries
+docs                     data model, source policy, scoring, contribution guide
+```

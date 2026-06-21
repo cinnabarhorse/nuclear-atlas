@@ -1,0 +1,6 @@
+id,canonical_name,entity_type,country_code,website_url,public_status,ticker,exchange,parent_entity_id,description
+company:atlas-forge-works,Atlas Forge Works,company,US,,public,AFW,DEMO,,Synthetic public company used to demonstrate component exposure and evidence-backed edges.
+company:isotope-valve-systems,Isotope Valve Systems,company,CA,,private,,,,Synthetic private supplier for valve capability filtering.
+company:northstar-utility,Northstar Utility,company,US,,public,NSU,DEMO,,Synthetic utility node used to demonstrate project relationships.
+reactor_project:harbor-smr-demonstration,Harbor SMR Demonstration,reactor_project,US,,unknown,,,,Synthetic reactor project for graph pathfinding demonstrations.
+company:quality-audit-lab,Quality Audit Lab,facility,US,,private,,,,Synthetic facility used to demonstrate certification and inspection-style evidence.

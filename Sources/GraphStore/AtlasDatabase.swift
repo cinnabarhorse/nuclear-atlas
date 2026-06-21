@@ -1,0 +1,790 @@
+import CoreModels
+import Foundation
+import GRDB
+import GraphEngine
+import ImportPipeline
+import Scoring
+import Utilities
+
+public struct EvidenceDetail: Identifiable, Hashable, Sendable {
+    public var id: String { evidence.id }
+    public var evidence: Evidence
+    public var source: SourceDocument
+
+    public init(evidence: Evidence, source: SourceDocument) {
+        self.evidence = evidence
+        self.source = source
+    }
+}
+
+public struct WatchlistDetail: Identifiable, Hashable, Sendable {
+    public var id: String { item.id }
+    public var item: WatchlistItem
+    public var entity: Entity
+
+    public init(item: WatchlistItem, entity: Entity) {
+        self.item = item
+        self.entity = entity
+    }
+}
+
+public enum StoreValidationError: Error, LocalizedError, Equatable {
+    case relationshipMissingEvidence(String)
+    case sourceMissingRequiredField(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .relationshipMissingEvidence(id):
+            "Non-demo relationship \(id) has no evidence row."
+        case let .sourceMissingRequiredField(id):
+            "Source \(id) is missing title, publisher, access date, or source type."
+        }
+    }
+}
+
+public final class AtlasDatabase: @unchecked Sendable {
+    public let dbQueue: DatabaseQueue
+    private var layoutCache: [String: [String: GraphPosition]] = [:]
+
+    public init(path: String) throws {
+        dbQueue = try DatabaseQueue(path: path)
+        try Migrations.makeMigrator().migrate(dbQueue)
+    }
+
+    public static func inMemory() throws -> AtlasDatabase {
+        try AtlasDatabase(path: ":memory:")
+    }
+
+    public static func applicationSupport() throws -> AtlasDatabase {
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Nuclear Supply Atlas", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try AtlasDatabase(path: directory.appendingPathComponent("atlas.sqlite").path)
+    }
+
+    public var databasePath: String {
+        dbQueue.path
+    }
+
+    public func seedDemoIfNeeded() throws {
+        let count = try dbQueue.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM entities") ?? 0
+        }
+        guard count == 0 else { return }
+
+        try dbQueue.write { db in
+            let demo = DemoDataset.make()
+            for component in demo.components {
+                try Self.insertComponent(component, db: db)
+            }
+            for certification in demo.certifications {
+                try Self.insertCertification(certification, db: db)
+            }
+            for source in demo.sources {
+                try Self.insertSource(source, db: db)
+            }
+            for entity in demo.entities {
+                try Self.insertEntity(entity, db: db)
+            }
+            for relationship in demo.relationships {
+                try Self.insertRelationship(relationship, db: db)
+            }
+            for evidence in demo.evidence {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for watchlistItem in demo.watchlist {
+                try Self.insertWatchlistItem(watchlistItem, db: db)
+            }
+            try Self.rebuildSearchIndex(db)
+        }
+    }
+
+    public func entities() throws -> [Entity] {
+        try dbQueue.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM entities ORDER BY canonical_name").map(Self.entity(from:))
+        }
+    }
+
+    public func components() throws -> [Component] {
+        try dbQueue.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM components ORDER BY name").map(Self.component(from:))
+        }
+    }
+
+    public func certifications() throws -> [Certification] {
+        try dbQueue.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM certifications ORDER BY name").map(Self.certification(from:))
+        }
+    }
+
+    public func entity(id: String) throws -> Entity? {
+        try dbQueue.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM entities WHERE id = ?", arguments: [id]).map(Self.entity(from:))
+        }
+    }
+
+    public func relationship(id: String) throws -> Relationship? {
+        try dbQueue.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM relationships WHERE id = ?", arguments: [id]).map(Self.relationship(from:))
+        }
+    }
+
+    public func evidenceDetails(relationshipID: String) throws -> [EvidenceDetail] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT e.*, s.id AS source_id_alias, s.title, s.source_type, s.publisher, s.author,
+                       s.publication_date, s.access_date, s.url, s.accession_number, s.license_note,
+                       s.archive_path, s.trust_level
+                FROM evidence e
+                JOIN sources s ON s.id = e.source_id
+                WHERE e.relationship_id = ?
+                ORDER BY s.trust_level DESC, e.created_at DESC
+                """, arguments: [relationshipID])
+            return rows.map { row in
+                EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
+            }
+        }
+    }
+
+    public func searchEntities(_ query: String, limit: Int = 20) throws -> [Entity] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return try entities().prefix(limit).map { $0 }
+        }
+
+        let terms = trimmed
+            .split(whereSeparator: \.isWhitespace)
+            .map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"*" }
+            .joined(separator: " ")
+
+        return try dbQueue.read { db in
+            do {
+                let rows = try Row.fetchAll(db, sql: """
+                    SELECT entities.*
+                    FROM entity_search
+                    JOIN entities ON entities.id = entity_search.entity_id
+                    WHERE entity_search MATCH ?
+                    ORDER BY rank
+                    LIMIT ?
+                    """, arguments: [terms, limit])
+                return rows.map(Self.entity(from:))
+            } catch {
+                let like = "%\(trimmed)%"
+                let rows = try Row.fetchAll(db, sql: """
+                    SELECT * FROM entities
+                    WHERE canonical_name LIKE ? OR ticker LIKE ? OR description LIKE ?
+                    ORDER BY canonical_name
+                    LIMIT ?
+                    """, arguments: [like, like, like, limit])
+                return rows.map(Self.entity(from:))
+            }
+        }
+    }
+
+    public func loadGraph(filters: GraphFilters = GraphFilters()) throws -> GraphSnapshot {
+        let raw = try dbQueue.read { db -> (nodes: [GraphNode], edges: [GraphEdge], hidden: Int) in
+            let entityRows = try Row.fetchAll(db, sql: "SELECT * FROM entities")
+            let componentRows = try Row.fetchAll(db, sql: "SELECT * FROM components")
+            let certificationRows = try Row.fetchAll(db, sql: "SELECT * FROM certifications")
+            let relationships = try Row.fetchAll(db, sql: """
+                SELECT r.*, COUNT(e.id) AS evidence_count
+                FROM relationships r
+                LEFT JOIN evidence e ON e.relationship_id = r.id
+                GROUP BY r.id
+                ORDER BY r.confidence_score DESC
+                """)
+
+            let entities = Dictionary(uniqueKeysWithValues: entityRows.map { row in
+                let entity = Self.entity(from: row)
+                return (entity.id, entity)
+            })
+            let components = Dictionary(uniqueKeysWithValues: componentRows.map { row in
+                let component = Self.component(from: row)
+                return (component.id, component)
+            })
+            let certifications = Dictionary(uniqueKeysWithValues: certificationRows.map { row in
+                let certification = Self.certification(from: row)
+                return (certification.id, certification)
+            })
+
+            var nodesByID: [String: GraphNode] = [:]
+            var edges: [GraphEdge] = []
+            var hidden = 0
+            let query = filters.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+            for row in relationships {
+                let relationship = Self.relationship(from: row)
+                let evidenceCount: Int = row["evidence_count"]
+                guard relationship.confidenceScore >= filters.minimumConfidence else {
+                    hidden += 1
+                    continue
+                }
+                guard filters.predicates.isEmpty || filters.predicates.contains(relationship.predicate) else {
+                    hidden += 1
+                    continue
+                }
+                guard filters.includeInferred || relationship.predicate != .likelyRelatedTo else {
+                    hidden += 1
+                    continue
+                }
+                guard filters.componentIDs.isEmpty || relationship.objectComponentID.map(filters.componentIDs.contains) == true else {
+                    hidden += 1
+                    continue
+                }
+
+                guard let subject = entities[relationship.subjectEntityID] else {
+                    hidden += 1
+                    continue
+                }
+                let target = Self.targetNode(
+                    relationship: relationship,
+                    entities: entities,
+                    components: components,
+                    certifications: certifications
+                )
+                guard let target else {
+                    hidden += 1
+                    continue
+                }
+
+                guard Self.passesEntityFilters(subject, target: target, filters: filters) else {
+                    hidden += 1
+                    continue
+                }
+                if !query.isEmpty {
+                    let haystack = [subject.canonicalName, target.label, relationship.predicate.displayName]
+                        .joined(separator: " ")
+                        .lowercased()
+                    guard haystack.contains(query) else {
+                        hidden += 1
+                        continue
+                    }
+                }
+
+                nodesByID[subject.id] = GraphNode(
+                    id: subject.id,
+                    label: subject.canonicalName,
+                    type: subject.entityType,
+                    publicStatus: subject.publicStatus,
+                    countryCode: subject.countryCode
+                )
+                nodesByID[target.id] = target
+                edges.append(GraphEdge(
+                    id: relationship.id,
+                    sourceID: subject.id,
+                    targetID: target.id,
+                    predicate: relationship.predicate,
+                    confidenceScore: relationship.confidenceScore,
+                    confidenceTier: relationship.confidenceTier,
+                    sourceCount: evidenceCount,
+                    isInferred: relationship.predicate == .likelyRelatedTo,
+                    hasUnsupportedDemoWarning: relationship.relationshipScope == "demo" && evidenceCount == 0
+                ))
+            }
+
+            let pruned = Self.prune(nodes: Array(nodesByID.values), edges: edges, filters: filters)
+            hidden += edges.count - pruned.edges.count
+            return (pruned.nodes, pruned.edges, hidden)
+        }
+
+        let cached = layoutCache[filters.filterHash] ?? [:]
+        let laidOutNodes = ForceLayoutEngine().layout(
+            nodes: raw.nodes,
+            edges: raw.edges,
+            selectedNodeID: filters.selectedEntityID,
+            cachedPositions: cached
+        )
+        layoutCache[filters.filterHash] = Dictionary(uniqueKeysWithValues: laidOutNodes.map { ($0.id, $0.position) })
+        return GraphSnapshot(
+            id: filters.filterHash,
+            nodes: laidOutNodes,
+            edges: raw.edges,
+            stats: GraphStats(nodeCount: laidOutNodes.count, edgeCount: raw.edges.count, hiddenCount: raw.hidden)
+        )
+    }
+
+    public func importAcceptedClaims(_ drafts: [ClaimDraft]) throws -> Int {
+        let accepted = drafts.filter { $0.status == .accepted }
+        guard !accepted.isEmpty else { return 0 }
+
+        let normalizer = ClaimNormalizer()
+        try dbQueue.write { db in
+            for draft in accepted {
+                let normalized = normalizer.normalize(draft)
+                try Self.insertEntityIfMissing(normalized.subject, db: db)
+                if let objectEntity = normalized.objectEntity {
+                    try Self.insertEntityIfMissing(objectEntity, db: db)
+                }
+                if let component = normalized.component {
+                    try Self.insertComponent(component, db: db)
+                }
+                if let certification = normalized.certification {
+                    try Self.insertCertification(certification, db: db)
+                }
+                try Self.insertSource(normalized.source, db: db)
+                try Self.insertRelationship(normalized.relationship, db: db)
+                try Self.insertEvidence(normalized.evidence, db: db)
+            }
+            try Self.rebuildSearchIndex(db)
+        }
+        return accepted.count
+    }
+
+    public func watchlist() throws -> [WatchlistDetail] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT w.id AS watch_id, w.entity_id AS watch_entity_id, w.thesis_note, w.open_questions AS watch_open_questions,
+                       w.user_tags, w.created_at AS watch_created_at, w.updated_at AS watch_updated_at,
+                       e.*
+                FROM watchlist_items w
+                JOIN entities e ON e.id = w.entity_id
+                ORDER BY w.updated_at DESC
+                """)
+            return rows.map { row in
+                let item = WatchlistItem(
+                    id: row["watch_id"],
+                    entityID: row["watch_entity_id"],
+                    thesisNote: row["thesis_note"],
+                    openQuestions: row["watch_open_questions"],
+                    userTags: Self.tags(from: row["user_tags"] as String),
+                    createdAt: DateParsing.parse(row["watch_created_at"] as String) ?? Date(),
+                    updatedAt: DateParsing.parse(row["watch_updated_at"] as String) ?? Date()
+                )
+                return WatchlistDetail(item: item, entity: Self.entity(from: row))
+            }
+        }
+    }
+
+    public func addOrUpdateWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) throws {
+        let now = DateParsing.requiredString(Date())
+        try dbQueue.write { db in
+            let id = Slug.watchlistID(entityID: entityID)
+            try db.execute(sql: """
+                INSERT INTO watchlist_items (id, entity_id, thesis_note, open_questions, user_tags, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    thesis_note = excluded.thesis_note,
+                    open_questions = excluded.open_questions,
+                    user_tags = excluded.user_tags,
+                    updated_at = excluded.updated_at
+                """, arguments: [id, entityID, thesisNote, openQuestions, tags.joined(separator: ","), now, now])
+            try Self.rebuildSearchIndex(db)
+        }
+    }
+
+    public func exportSnapshot(_ snapshot: GraphSnapshot, to directory: URL) throws -> [URL] {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let jsonURL = directory.appendingPathComponent("selected-graph.json")
+        try encoder.encode(snapshot).write(to: jsonURL)
+
+        let nodeRows = snapshot.nodes.map { node in
+            [
+                "id": node.id,
+                "label": node.label,
+                "type": node.type.rawValue,
+                "public_status": node.publicStatus.rawValue,
+                "country_code": node.countryCode ?? "",
+                "degree": "\(node.degree)"
+            ]
+        }
+        let edgeRows = snapshot.edges.map { edge in
+            [
+                "id": edge.id,
+                "source_id": edge.sourceID,
+                "target_id": edge.targetID,
+                "predicate": edge.predicate.rawValue,
+                "confidence_score": "\(edge.confidenceScore)",
+                "confidence_tier": edge.confidenceTier.rawValue,
+                "source_count": "\(edge.sourceCount)"
+            ]
+        }
+        let nodesURL = directory.appendingPathComponent("nodes.csv")
+        let edgesURL = directory.appendingPathComponent("edges.csv")
+        try CSV.encode(rows: nodeRows, headers: ["id", "label", "type", "public_status", "country_code", "degree"]).write(to: nodesURL, atomically: true, encoding: .utf8)
+        try CSV.encode(rows: edgeRows, headers: ["id", "source_id", "target_id", "predicate", "confidence_score", "confidence_tier", "source_count"]).write(to: edgesURL, atomically: true, encoding: .utf8)
+        return [jsonURL, nodesURL, edgesURL]
+    }
+
+    public func validateEvidenceCoverage() throws -> [StoreValidationError] {
+        try dbQueue.read { db in
+            var errors: [StoreValidationError] = []
+            let missing = try String.fetchAll(db, sql: """
+                SELECT r.id
+                FROM relationships r
+                LEFT JOIN evidence e ON e.relationship_id = r.id
+                WHERE COALESCE(r.relationship_scope, '') != 'demo'
+                GROUP BY r.id
+                HAVING COUNT(e.id) = 0
+                """)
+            errors.append(contentsOf: missing.map(StoreValidationError.relationshipMissingEvidence))
+
+            let badSources = try String.fetchAll(db, sql: """
+                SELECT id FROM sources
+                WHERE title = '' OR publisher = '' OR access_date = '' OR source_type = ''
+                """)
+            errors.append(contentsOf: badSources.map(StoreValidationError.sourceMissingRequiredField))
+            return errors
+        }
+    }
+}
+
+private extension AtlasDatabase {
+    static func insertEntity(_ entity: Entity, db: Database) throws {
+        let now = DateParsing.requiredString(Date())
+        try db.execute(sql: """
+            INSERT INTO entities (
+                id, canonical_name, entity_type, country_code, website_url, public_status, ticker, exchange,
+                parent_entity_id, description, nuclear_exposure_note, bottleneck_score, evidence_strength,
+                component_criticality, investability_note, open_questions, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                canonical_name = excluded.canonical_name,
+                entity_type = excluded.entity_type,
+                country_code = COALESCE(excluded.country_code, entities.country_code),
+                website_url = COALESCE(excluded.website_url, entities.website_url),
+                public_status = excluded.public_status,
+                ticker = COALESCE(excluded.ticker, entities.ticker),
+                exchange = COALESCE(excluded.exchange, entities.exchange),
+                parent_entity_id = COALESCE(excluded.parent_entity_id, entities.parent_entity_id),
+                description = COALESCE(excluded.description, entities.description),
+                nuclear_exposure_note = COALESCE(excluded.nuclear_exposure_note, entities.nuclear_exposure_note),
+                bottleneck_score = COALESCE(excluded.bottleneck_score, entities.bottleneck_score),
+                evidence_strength = COALESCE(excluded.evidence_strength, entities.evidence_strength),
+                component_criticality = COALESCE(excluded.component_criticality, entities.component_criticality),
+                investability_note = COALESCE(excluded.investability_note, entities.investability_note),
+                open_questions = COALESCE(excluded.open_questions, entities.open_questions),
+                updated_at = excluded.updated_at
+            """, arguments: [
+                entity.id, entity.canonicalName, entity.entityType.rawValue, entity.countryCode,
+                entity.websiteURL?.absoluteString, entity.publicStatus.rawValue, entity.ticker, entity.exchange,
+                entity.parentEntityID, entity.description, entity.nuclearExposureNote, entity.bottleneckScore,
+                entity.evidenceStrength, entity.componentCriticality, entity.investabilityNote, entity.openQuestions,
+                now, now
+            ])
+    }
+
+    static func insertEntityIfMissing(_ entity: Entity, db: Database) throws {
+        let now = DateParsing.requiredString(Date())
+        try db.execute(sql: """
+            INSERT OR IGNORE INTO entities (
+                id, canonical_name, entity_type, country_code, website_url, public_status, ticker, exchange,
+                parent_entity_id, description, nuclear_exposure_note, bottleneck_score, evidence_strength,
+                component_criticality, investability_note, open_questions, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, arguments: [
+                entity.id, entity.canonicalName, entity.entityType.rawValue, entity.countryCode,
+                entity.websiteURL?.absoluteString, entity.publicStatus.rawValue, entity.ticker, entity.exchange,
+                entity.parentEntityID, entity.description, entity.nuclearExposureNote, entity.bottleneckScore,
+                entity.evidenceStrength, entity.componentCriticality, entity.investabilityNote, entity.openQuestions,
+                now, now
+            ])
+    }
+
+    static func insertComponent(_ component: Component, db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO components (id, name, parent_component_id, system_area, description)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                parent_component_id = COALESCE(excluded.parent_component_id, components.parent_component_id),
+                system_area = COALESCE(excluded.system_area, components.system_area),
+                description = COALESCE(excluded.description, components.description)
+            """, arguments: [component.id, component.name, component.parentComponentID, component.systemArea, component.description])
+    }
+
+    static func insertCertification(_ certification: Certification, db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO certifications (id, name, issuer, description, source_url)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                issuer = COALESCE(excluded.issuer, certifications.issuer),
+                description = COALESCE(excluded.description, certifications.description),
+                source_url = COALESCE(excluded.source_url, certifications.source_url)
+            """, arguments: [certification.id, certification.name, certification.issuer, certification.description, certification.sourceURL?.absoluteString])
+    }
+
+    static func insertSource(_ source: SourceDocument, db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO sources (
+                id, title, source_type, publisher, author, publication_date, access_date, url,
+                accession_number, license_note, archive_path, trust_level
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                source_type = excluded.source_type,
+                publisher = excluded.publisher,
+                author = COALESCE(excluded.author, sources.author),
+                publication_date = COALESCE(excluded.publication_date, sources.publication_date),
+                access_date = excluded.access_date,
+                url = COALESCE(excluded.url, sources.url),
+                accession_number = COALESCE(excluded.accession_number, sources.accession_number),
+                license_note = COALESCE(excluded.license_note, sources.license_note),
+                archive_path = COALESCE(excluded.archive_path, sources.archive_path),
+                trust_level = excluded.trust_level
+            """, arguments: [
+                source.id, source.title, source.sourceType.rawValue, source.publisher, source.author,
+                DateParsing.string(source.publicationDate), DateParsing.requiredString(source.accessDate),
+                source.url?.absoluteString, source.accessionNumber, source.licenseNote, source.archivePath, source.trustLevel
+            ])
+    }
+
+    static func insertRelationship(_ relationship: Relationship, db: Database) throws {
+        let now = DateParsing.requiredString(Date())
+        try db.execute(sql: """
+            INSERT INTO relationships (
+                id, subject_entity_id, predicate, object_entity_id, object_component_id, object_certification_id,
+                object_text, relationship_scope, confidence_score, confidence_tier, review_status,
+                first_seen_date, last_seen_date, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                confidence_score = excluded.confidence_score,
+                confidence_tier = excluded.confidence_tier,
+                review_status = excluded.review_status,
+                last_seen_date = COALESCE(excluded.last_seen_date, relationships.last_seen_date),
+                updated_at = excluded.updated_at
+            """, arguments: [
+                relationship.id, relationship.subjectEntityID, relationship.predicate.rawValue,
+                relationship.objectEntityID, relationship.objectComponentID, relationship.objectCertificationID,
+                relationship.objectText, relationship.relationshipScope, relationship.confidenceScore,
+                relationship.confidenceTier.rawValue, relationship.reviewStatus.rawValue,
+                DateParsing.string(relationship.firstSeenDate), DateParsing.string(relationship.lastSeenDate),
+                now, now
+            ])
+    }
+
+    static func insertEvidence(_ evidence: Evidence, db: Database) throws {
+        let now = DateParsing.requiredString(Date())
+        try db.execute(sql: """
+            INSERT INTO evidence (
+                id, relationship_id, source_id, evidence_type, quote, page_number, section_title, confidence_delta, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                quote = COALESCE(excluded.quote, evidence.quote),
+                page_number = COALESCE(excluded.page_number, evidence.page_number),
+                section_title = COALESCE(excluded.section_title, evidence.section_title),
+                confidence_delta = excluded.confidence_delta
+            """, arguments: [
+                evidence.id, evidence.relationshipID, evidence.sourceID, evidence.evidenceType.rawValue,
+                evidence.quote, evidence.pageNumber, evidence.sectionTitle, evidence.confidenceDelta, now
+            ])
+    }
+
+    static func insertWatchlistItem(_ item: WatchlistItem, db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO watchlist_items (id, entity_id, thesis_note, open_questions, user_tags, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                thesis_note = excluded.thesis_note,
+                open_questions = excluded.open_questions,
+                user_tags = excluded.user_tags,
+                updated_at = excluded.updated_at
+            """, arguments: [
+                item.id, item.entityID, item.thesisNote, item.openQuestions, item.userTags.joined(separator: ","),
+                DateParsing.requiredString(item.createdAt), DateParsing.requiredString(item.updatedAt)
+            ])
+    }
+
+    static func rebuildSearchIndex(_ db: Database) throws {
+        try db.execute(sql: "DELETE FROM entity_search")
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT e.id, e.canonical_name, e.description, e.ticker, e.nuclear_exposure_note, e.investability_note,
+                   GROUP_CONCAT(DISTINCT a.alias) AS aliases,
+                   GROUP_CONCAT(DISTINCT c.name) AS components,
+                   GROUP_CONCAT(DISTINCT s.title) AS source_titles,
+                   GROUP_CONCAT(DISTINCT w.thesis_note || ' ' || w.open_questions || ' ' || w.user_tags) AS notes
+            FROM entities e
+            LEFT JOIN entity_aliases a ON a.entity_id = e.id
+            LEFT JOIN relationships r ON r.subject_entity_id = e.id OR r.object_entity_id = e.id
+            LEFT JOIN components c ON c.id = r.object_component_id
+            LEFT JOIN evidence ev ON ev.relationship_id = r.id
+            LEFT JOIN sources s ON s.id = ev.source_id
+            LEFT JOIN watchlist_items w ON w.entity_id = e.id
+            GROUP BY e.id
+            """)
+
+        for row in rows {
+            try db.execute(sql: """
+                INSERT INTO entity_search (entity_id, canonical_name, aliases, description, components, ticker, source_titles, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [
+                    row["id"] as String,
+                    row["canonical_name"] as String,
+                    row["aliases"] as String?,
+                    [row["description"] as String?, row["nuclear_exposure_note"] as String?, row["investability_note"] as String?]
+                        .compactMap { $0 }
+                        .joined(separator: " "),
+                    row["components"] as String?,
+                    row["ticker"] as String?,
+                    row["source_titles"] as String?,
+                    row["notes"] as String?
+                ])
+        }
+    }
+
+    static func entity(from row: Row) -> Entity {
+        let website: String? = row["website_url"]
+        return Entity(
+            id: row["id"],
+            canonicalName: row["canonical_name"],
+            entityType: EntityType(rawValue: row["entity_type"] as String) ?? .unknown,
+            countryCode: row["country_code"],
+            websiteURL: website.flatMap(URL.init(string:)),
+            publicStatus: PublicStatus(rawValue: row["public_status"] as String) ?? .unknown,
+            ticker: row["ticker"],
+            exchange: row["exchange"],
+            parentEntityID: row["parent_entity_id"],
+            description: row["description"],
+            nuclearExposureNote: row["nuclear_exposure_note"],
+            bottleneckScore: row["bottleneck_score"],
+            evidenceStrength: row["evidence_strength"],
+            componentCriticality: row["component_criticality"],
+            investabilityNote: row["investability_note"],
+            openQuestions: row["open_questions"]
+        )
+    }
+
+    static func component(from row: Row) -> Component {
+        Component(
+            id: row["id"],
+            name: row["name"],
+            parentComponentID: row["parent_component_id"],
+            systemArea: row["system_area"],
+            description: row["description"]
+        )
+    }
+
+    static func certification(from row: Row) -> Certification {
+        let sourceURL: String? = row["source_url"]
+        return Certification(
+            id: row["id"],
+            name: row["name"],
+            issuer: row["issuer"],
+            description: row["description"],
+            sourceURL: sourceURL.flatMap(URL.init(string:))
+        )
+    }
+
+    static func source(fromEvidenceJoin row: Row) -> SourceDocument {
+        let url: String? = row["url"]
+        return SourceDocument(
+            id: row["source_id_alias"],
+            title: row["title"],
+            sourceType: SourceType(rawValue: row["source_type"] as String) ?? .article,
+            publisher: row["publisher"],
+            author: row["author"],
+            publicationDate: DateParsing.parse(row["publication_date"] as String?),
+            accessDate: DateParsing.parse(row["access_date"] as String) ?? Date(),
+            url: url.flatMap(URL.init(string:)),
+            accessionNumber: row["accession_number"],
+            licenseNote: row["license_note"],
+            archivePath: row["archive_path"],
+            trustLevel: row["trust_level"]
+        )
+    }
+
+    static func relationship(from row: Row) -> Relationship {
+        Relationship(
+            id: row["id"],
+            subjectEntityID: row["subject_entity_id"],
+            predicate: RelationshipPredicate(rawValue: row["predicate"] as String) ?? .mentions,
+            objectEntityID: row["object_entity_id"],
+            objectComponentID: row["object_component_id"],
+            objectCertificationID: row["object_certification_id"],
+            objectText: row["object_text"],
+            relationshipScope: row["relationship_scope"],
+            confidenceScore: row["confidence_score"],
+            confidenceTier: ConfidenceTier(rawValue: row["confidence_tier"] as String),
+            reviewStatus: ReviewStatus(rawValue: row["review_status"] as String) ?? .unreviewed,
+            firstSeenDate: DateParsing.parse(row["first_seen_date"] as String?),
+            lastSeenDate: DateParsing.parse(row["last_seen_date"] as String?)
+        )
+    }
+
+    static func evidence(from row: Row) -> Evidence {
+        Evidence(
+            id: row["id"],
+            relationshipID: row["relationship_id"],
+            sourceID: row["source_id"],
+            evidenceType: EvidenceType(rawValue: row["evidence_type"] as String) ?? .genericArticle,
+            quote: row["quote"],
+            pageNumber: row["page_number"],
+            sectionTitle: row["section_title"],
+            confidenceDelta: row["confidence_delta"]
+        )
+    }
+
+    static func targetNode(
+        relationship: Relationship,
+        entities: [String: Entity],
+        components: [String: Component],
+        certifications: [String: Certification]
+    ) -> GraphNode? {
+        if let id = relationship.objectEntityID, let entity = entities[id] {
+            return GraphNode(id: entity.id, label: entity.canonicalName, type: entity.entityType, publicStatus: entity.publicStatus, countryCode: entity.countryCode)
+        }
+        if let id = relationship.objectComponentID, let component = components[id] {
+            return GraphNode(id: component.id, label: component.name, type: .component, publicStatus: .unknown)
+        }
+        if let id = relationship.objectCertificationID, let certification = certifications[id] {
+            return GraphNode(id: certification.id, label: certification.name, type: .certification, publicStatus: .unknown)
+        }
+        if let text = relationship.objectText, !text.isEmpty {
+            let id = "text:\(Slug.stableHex(text))"
+            return GraphNode(id: id, label: text, type: .unknown, publicStatus: .unknown)
+        }
+        return nil
+    }
+
+    static func passesEntityFilters(_ subject: Entity, target: GraphNode, filters: GraphFilters) -> Bool {
+        if !filters.countryCodes.isEmpty {
+            let subjectPasses = subject.countryCode.map(filters.countryCodes.contains) == true
+            let targetPasses = target.countryCode.map(filters.countryCodes.contains) == true
+            guard subjectPasses || targetPasses else { return false }
+        }
+        if !filters.publicStatuses.isEmpty {
+            guard filters.publicStatuses.contains(subject.publicStatus) || filters.publicStatuses.contains(target.publicStatus) else {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func prune(nodes: [GraphNode], edges: [GraphEdge], filters: GraphFilters) -> (nodes: [GraphNode], edges: [GraphEdge]) {
+        guard let selected = filters.selectedEntityID, filters.depth >= 0 else {
+            return (nodes, edges)
+        }
+        let nodeIDs = Set(nodes.map(\.id))
+        guard nodeIDs.contains(selected) else { return (nodes, edges) }
+
+        var adjacency: [String: Set<String>] = [:]
+        for edge in edges {
+            adjacency[edge.sourceID, default: []].insert(edge.targetID)
+            adjacency[edge.targetID, default: []].insert(edge.sourceID)
+        }
+
+        var reachable: Set<String> = [selected]
+        var frontier: Set<String> = [selected]
+        for _ in 0..<filters.depth {
+            var next: Set<String> = []
+            for id in frontier {
+                next.formUnion(adjacency[id, default: []])
+            }
+            next.subtract(reachable)
+            reachable.formUnion(next)
+            frontier = next
+        }
+
+        return (
+            nodes.filter { reachable.contains($0.id) },
+            edges.filter { reachable.contains($0.sourceID) && reachable.contains($0.targetID) }
+        )
+    }
+
+    static func tags(from string: String) -> [String] {
+        string.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+}

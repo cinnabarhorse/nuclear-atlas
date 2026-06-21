@@ -1,0 +1,2 @@
+id,title,source_type,publisher,author,publication_date,access_date,url,accession_number,license_note,trust_level
+source:demo:synthetic-not-public-fact,Synthetic demo data - not a public supplier claim,demo,Nuclear Supply Atlas demo dataset,,,2026-01-15,https://example.invalid/nuclear-supply-atlas/synthetic-demo-source,,Synthetic metadata for app demonstration only.,5

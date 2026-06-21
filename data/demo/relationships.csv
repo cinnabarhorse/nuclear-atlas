@@ -1,0 +1,8 @@
+id,subject_entity_id,predicate,object_entity_id,object_component_id,object_certification_id,object_text,relationship_scope,confidence_score,confidence_tier,review_status,first_seen_date,last_seen_date
+rel:demo:atlas-forge-large-forgings,company:atlas-forge-works,supplies_component,,component:large-forgings,,,demo,55,qualified_or_capable,accepted,,
+rel:demo:isotope-valves-capability,company:isotope-valve-systems,listed_capability,,component:nuclear-grade-valves,,,demo,45,weak_inferred,accepted,,
+rel:demo:northstar-harbor-project,company:northstar-utility,participates_in_project,reactor_project:harbor-smr-demonstration,,,,demo,65,qualified_or_capable,accepted,,
+rel:demo:quality-lab-nqa1,company:quality-audit-lab,certified_for,,,certification:nqa-1-quality-program,,demo,55,qualified_or_capable,accepted,,
+rel:demo:atlas-forge-harbor-inferred,company:atlas-forge-works,likely_related_to,reactor_project:harbor-smr-demonstration,,,,demo,20,unverified,unreviewed,,
+rel:demo:quality-lab-testing,company:quality-audit-lab,supplies_component,,component:qualification-testing,,,demo,52,qualified_or_capable,accepted,,
+rel:demo:northstar-ic,company:northstar-utility,mentions,,component:instrumentation-and-control,,,demo,35,weak_inferred,accepted,,

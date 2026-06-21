@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/open-nuclear-supply-v0.schema.json",
+  "title": "Open Nuclear Supply v0",
+  "type": "object",
+  "properties": {
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["subjectName", "predicate", "sourceTitle", "publisher", "evidenceType"],
+        "properties": {
+          "subjectName": { "type": "string", "minLength": 1 },
+          "predicate": { "type": "string" },
+          "objectName": { "type": "string" },
+          "componentName": { "type": "string" },
+          "certificationName": { "type": "string" },
+          "sourceTitle": { "type": "string", "minLength": 1 },
+          "sourceURL": { "type": "string", "format": "uri" },
+          "publisher": { "type": "string", "minLength": 1 },
+          "evidenceType": { "type": "string" },
+          "quote": { "type": "string" },
+          "confidenceScore": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      }
+    }
+  }
+}
