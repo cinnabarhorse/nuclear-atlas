@@ -391,15 +391,30 @@ public final class AtlasAppModel: ObservableObject {
 
     public func findPath() {
         guard !pathStartID.isEmpty, !pathEndID.isEmpty else { return }
-        pathResults = PathFinder().findPaths(
-            in: graph,
-            startID: pathStartID,
-            endID: pathEndID,
-            minimumConfidence: filters.minimumConfidence,
-            allowedPredicates: filters.predicates,
-            maxLength: 6
-        )
-        statusMessage = pathResults.isEmpty ? "No path found in current graph" : "Found \(pathResults.count) path(s)"
+        do {
+            let pathFilters = GraphFilters(
+                selectedEntityID: pathStartID,
+                depth: 6,
+                minimumConfidence: filters.minimumConfidence,
+                confidenceTiers: filters.confidenceTiers,
+                includeInferred: filters.includeInferred,
+                predicates: filters.predicates
+            )
+            graph = try database.loadGraph(filters: pathFilters)
+            searchQuery = ""
+            filters.selectedEntityID = pathStartID
+            pathResults = PathFinder().findPaths(
+                in: graph,
+                startID: pathStartID,
+                endID: pathEndID,
+                minimumConfidence: filters.minimumConfidence,
+                allowedPredicates: filters.predicates,
+                maxLength: 6
+            )
+            statusMessage = pathResults.isEmpty ? "No path found across local graph" : "Found \(pathResults.count) path(s) across local graph"
+        } catch {
+            report(error)
+        }
     }
 
     public func exportCurrentGraph() {

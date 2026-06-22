@@ -90,6 +90,30 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(natriumPath.minimumConfidence, 95)
     }
 
+    func testPathfinderSearchesLocalGraphWhenVisibleGraphIsFiltered() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        model.searchQuery = "BWRX-300"
+        model.applyFilters()
+        XCTAssertFalse(model.graph.nodes.contains { $0.id == "company:aecon" })
+
+        model.pathStartID = "company:aecon"
+        model.pathEndID = "reactor_design:bwrx-300"
+        model.findPath()
+
+        let path = try XCTUnwrap(model.pathResults.first)
+        XCTAssertEqual(path.nodeIDs, [
+            "company:aecon",
+            "reactor_project:darlington-smr",
+            "reactor_design:bwrx-300"
+        ])
+        XCTAssertTrue(model.graph.nodes.contains { $0.id == "company:aecon" })
+        XCTAssertEqual(model.searchQuery, "")
+        XCTAssertEqual(model.filters.selectedEntityID, "company:aecon")
+    }
+
     func testPublicEquityMarketCapFilterAndWatchlistContext() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)
