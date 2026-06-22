@@ -165,6 +165,16 @@ public struct SelectedGraphExportPackage: Codable, Hashable, Sendable {
 public enum StoreValidationError: Error, LocalizedError, Equatable {
     case relationshipMissingEvidence(String)
     case sourceMissingRequiredField(String)
+    case sourceURLNotNormalized(String)
+    case entityWebsiteURLNotNormalized(String)
+    case certificationURLNotNormalized(String)
+    case entityIDNotStable(String)
+    case tickerUsedAsEntityID(String)
+    case certificationRelationshipMissingCertification(String)
+    case componentRelationshipMissingComponent(String)
+    case inferredRelationshipConfidenceTooHigh(String)
+    case relationshipConfidenceOutOfRange(String)
+    case relationshipConfidenceTierMismatch(String)
 
     public var errorDescription: String? {
         switch self {
@@ -172,6 +182,26 @@ public enum StoreValidationError: Error, LocalizedError, Equatable {
             "Non-demo relationship \(id) has no evidence row."
         case let .sourceMissingRequiredField(id):
             "Source \(id) is missing title, publisher, access date, or source type."
+        case let .sourceURLNotNormalized(id):
+            "Source \(id) URL is not normalized."
+        case let .entityWebsiteURLNotNormalized(id):
+            "Entity \(id) website URL is not normalized."
+        case let .certificationURLNotNormalized(id):
+            "Certification \(id) source URL is not normalized."
+        case let .entityIDNotStable(id):
+            "Entity \(id) does not use a stable slug based on its canonical name."
+        case let .tickerUsedAsEntityID(id):
+            "Entity \(id) appears to use a ticker as its entity ID."
+        case let .certificationRelationshipMissingCertification(id):
+            "Certified-for relationship \(id) does not link to a certification object."
+        case let .componentRelationshipMissingComponent(id):
+            "Component capability relationship \(id) does not link to a component object."
+        case let .inferredRelationshipConfidenceTooHigh(id):
+            "Inferred relationship \(id) has a confidence score above the weak-inferred tier."
+        case let .relationshipConfidenceOutOfRange(id):
+            "Relationship \(id) has a confidence score outside 0...100."
+        case let .relationshipConfidenceTierMismatch(id):
+            "Relationship \(id) confidence tier does not match its score."
         }
     }
 }
@@ -989,12 +1019,80 @@ public final class AtlasDatabase: @unchecked Sendable {
                 WHERE title = '' OR publisher = '' OR access_date = '' OR source_type = ''
                 """)
             errors.append(contentsOf: badSources.map(StoreValidationError.sourceMissingRequiredField))
+
+            let entityRows = try Row.fetchAll(db, sql: "SELECT id, canonical_name, ticker, website_url FROM entities")
+            for row in entityRows {
+                let id: String = row["id"]
+                let canonicalName: String = row["canonical_name"]
+                let ticker: String? = row["ticker"]
+                let suffix = id.split(separator: ":", maxSplits: 1).last.map(String.init)
+                if suffix == nil || !id.contains(":") || suffix != Slug.make(canonicalName) {
+                    errors.append(.entityIDNotStable(id))
+                }
+                if let ticker, !ticker.isEmpty, suffix?.lowercased() == Slug.make(ticker) {
+                    errors.append(.tickerUsedAsEntityID(id))
+                }
+                let websiteURL: String? = row["website_url"]
+                if let websiteURL, !Self.isNormalizedURL(websiteURL) {
+                    errors.append(.entityWebsiteURLNotNormalized(id))
+                }
+            }
+
+            let sourceRows = try Row.fetchAll(db, sql: "SELECT id, url FROM sources WHERE url IS NOT NULL AND url != ''")
+            for row in sourceRows {
+                let url: String = row["url"]
+                if !Self.isNormalizedURL(url) {
+                    errors.append(.sourceURLNotNormalized(row["id"]))
+                }
+            }
+
+            let certificationRows = try Row.fetchAll(db, sql: "SELECT id, source_url FROM certifications WHERE source_url IS NOT NULL AND source_url != ''")
+            for row in certificationRows {
+                let url: String = row["source_url"]
+                if !Self.isNormalizedURL(url) {
+                    errors.append(.certificationURLNotNormalized(row["id"]))
+                }
+            }
+
+            let badCertificationEdges = try String.fetchAll(db, sql: """
+                SELECT id FROM relationships
+                WHERE predicate = 'certified_for' AND COALESCE(object_certification_id, '') = ''
+                """)
+            errors.append(contentsOf: badCertificationEdges.map(StoreValidationError.certificationRelationshipMissingCertification))
+
+            let badComponentEdges = try String.fetchAll(db, sql: """
+                SELECT id FROM relationships
+                WHERE predicate IN ('supplies_component', 'listed_capability') AND COALESCE(object_component_id, '') = ''
+                """)
+            errors.append(contentsOf: badComponentEdges.map(StoreValidationError.componentRelationshipMissingComponent))
+
+            let relationshipRows = try Row.fetchAll(db, sql: "SELECT id, predicate, confidence_score, confidence_tier FROM relationships")
+            for row in relationshipRows {
+                let id: String = row["id"]
+                let score: Int = row["confidence_score"]
+                guard (0...100).contains(score) else {
+                    errors.append(.relationshipConfidenceOutOfRange(id))
+                    continue
+                }
+                let storedTier = ConfidenceTier(rawValue: row["confidence_tier"] as String)
+                if storedTier != ConfidenceTier(score: score) {
+                    errors.append(.relationshipConfidenceTierMismatch(id))
+                }
+                let predicate = RelationshipPredicate(rawValue: row["predicate"] as String)
+                if predicate == .likelyRelatedTo, score >= 50 {
+                    errors.append(.inferredRelationshipConfidenceTooHigh(id))
+                }
+            }
             return errors
         }
     }
 }
 
 private extension AtlasDatabase {
+    static func isNormalizedURL(_ value: String) -> Bool {
+        URLNormalizer.normalize(value)?.absoluteString == value
+    }
+
     static func insertEntity(_ entity: Entity, db: Database) throws {
         let now = DateParsing.requiredString(Date())
         try db.execute(sql: """

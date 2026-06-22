@@ -5,7 +5,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 ## Completed
 
 - Native macOS SwiftUI app shell with sidebar navigation and three-column graph/inspector layout.
-- Local SQLite graph store with GRDB migrations, FTS5 entity search, deterministic IDs, demo seeding, and evidence validation.
+- Local SQLite graph store with GRDB migrations, FTS5 entity search, deterministic IDs, demo seeding, and data policy validation.
 - Core models for entities, relationships, evidence, sources, components, certifications, confidence tiers, import jobs, claim drafts, and graph snapshots.
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
@@ -25,7 +25,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, import atomicity, evidence-backed exports, public equity candidates, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, data policy validation, import atomicity, evidence-backed exports, public equity candidates, and duplicate merges.
 
 ## Deferred Beyond v0.1
 

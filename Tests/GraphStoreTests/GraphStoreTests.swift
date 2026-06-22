@@ -23,6 +23,49 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
+    func testStoreValidationCatchesDataPolicyViolations() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        try database.dbQueue.write { db in
+            try db.execute(sql: """
+                INSERT INTO entities (
+                    id, canonical_name, entity_type, public_status, ticker, created_at, updated_at
+                ) VALUES (
+                    'company:AFW', 'Ticker ID Example', 'company', 'public', 'AFW',
+                    '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z'
+                )
+                """)
+            try db.execute(sql: """
+                INSERT INTO sources (
+                    id, title, source_type, publisher, access_date, url, trust_level
+                ) VALUES (
+                    'source:bad-url', 'Bad URL', 'article', 'Contributor',
+                    '2026-01-15T00:00:00Z', 'HTTPS://EXAMPLE.INVALID/path/?utm_source=x#frag', 20
+                )
+                """)
+            try db.execute(sql: """
+                INSERT INTO relationships (
+                    id, subject_entity_id, predicate, relationship_scope, confidence_score, confidence_tier,
+                    review_status, created_at, updated_at
+                ) VALUES
+                    ('rel:bad-cert', 'company:atlas-forge-works', 'certified_for', 'demo', 55, 'qualified_or_capable', 'accepted', '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z'),
+                    ('rel:bad-component', 'company:atlas-forge-works', 'supplies_component', 'demo', 55, 'qualified_or_capable', 'accepted', '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z'),
+                    ('rel:bad-tier', 'company:atlas-forge-works', 'mentions', 'demo', 55, 'unverified', 'accepted', '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z'),
+                    ('rel:bad-inferred', 'company:atlas-forge-works', 'likely_related_to', 'demo', 70, 'strong_public_evidence', 'accepted', '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z')
+                """)
+        }
+
+        let errors = try database.validateEvidenceCoverage()
+        XCTAssertTrue(errors.contains(.entityIDNotStable("company:AFW")))
+        XCTAssertTrue(errors.contains(.tickerUsedAsEntityID("company:AFW")))
+        XCTAssertTrue(errors.contains(.sourceURLNotNormalized("source:bad-url")))
+        XCTAssertTrue(errors.contains(.certificationRelationshipMissingCertification("rel:bad-cert")))
+        XCTAssertTrue(errors.contains(.componentRelationshipMissingComponent("rel:bad-component")))
+        XCTAssertTrue(errors.contains(.relationshipConfidenceTierMismatch("rel:bad-tier")))
+        XCTAssertTrue(errors.contains(.inferredRelationshipConfidenceTooHigh("rel:bad-inferred")))
+    }
+
     func testAcceptedImportWritesEvidenceBackedRelationship() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()

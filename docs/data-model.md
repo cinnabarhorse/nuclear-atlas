@@ -33,6 +33,10 @@ Every non-demo relationship must have at least one evidence row. Evidence rows l
 
 Demo rows may omit evidence only when they are explicitly scoped as `demo` and visually treated as unsupported.
 
+## Validation
+
+The local store validator checks the data policy invariants used by imports and contributions: non-demo evidence coverage, required source fields, normalized URLs, stable entity IDs that are not tickers, component/certification relationship targets, inferred-link confidence limits, confidence score range, and score-to-tier consistency.
+
 ## Search
 
 The SQLite store builds an FTS5 `entity_search` table from entity names, aliases, descriptions, tickers, components, source titles, and watchlist notes.
