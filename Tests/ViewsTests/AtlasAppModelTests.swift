@@ -18,4 +18,20 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertEqual(model.relationshipLabel(relationship), "Atlas Forge Works supplies component Large forgings")
     }
+
+    func testPathfinderCanTargetComponentNodes() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertTrue(model.pathTargetOptions.contains { option in
+            option.id == "component:large-forgings" && option.kind == .component
+        })
+
+        model.pathStartID = "company:atlas-forge-works"
+        model.pathEndID = "component:large-forgings"
+        model.findPath()
+
+        XCTAssertEqual(model.pathResults.first?.nodeIDs, ["company:atlas-forge-works", "component:large-forgings"])
+    }
 }

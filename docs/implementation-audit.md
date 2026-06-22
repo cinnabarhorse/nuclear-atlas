@@ -18,7 +18,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
-- Relationship pathfinder with alternative BFS paths.
+- Relationship pathfinder with alternative BFS paths from entity starts to entity, component, or certification targets.
 - Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.

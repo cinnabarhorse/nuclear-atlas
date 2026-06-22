@@ -74,8 +74,8 @@ struct GraphExplorerView: View {
                     }
                 }
                 Picker("To", selection: $model.pathEndID) {
-                    ForEach(model.allEntities) { entity in
-                        Text(entity.canonicalName).tag(entity.id)
+                    ForEach(model.pathTargetOptions) { option in
+                        Text("\(option.label) (\(option.kind.displayName))").tag(option.id)
                     }
                 }
                 Button {
@@ -137,5 +137,7 @@ private struct PathResultCard: View {
 
     private func label(_ id: String) -> String? {
         model.graph.nodes.first(where: { $0.id == id })?.label
+            ?? model.pathTargetOptions.first(where: { $0.id == id })?.label
+            ?? model.allEntities.first(where: { $0.id == id })?.canonicalName
     }
 }

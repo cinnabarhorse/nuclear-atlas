@@ -39,6 +39,18 @@ public enum AtlasSection: String, CaseIterable, Identifiable {
     }
 }
 
+public struct PathEndpointOption: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var label: String
+    public var kind: EntityType
+
+    public init(id: String, label: String, kind: EntityType) {
+        self.id = id
+        self.label = label
+        self.kind = kind
+    }
+}
+
 @MainActor
 public final class AtlasAppModel: ObservableObject {
     @Published public var selectedSection: AtlasSection = .graph
@@ -60,6 +72,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var searchQuery = ""
     @Published public var pathStartID = ""
     @Published public var pathEndID = ""
+    @Published public private(set) var pathTargetOptions: [PathEndpointOption] = []
     @Published public private(set) var pathResults: [GraphPath] = []
     @Published public private(set) var statusMessage = "Ready"
     @Published public private(set) var errorMessage: String?
@@ -90,11 +103,12 @@ public final class AtlasAppModel: ObservableObject {
         certifications = try database.certifications()
         searchResults = try database.searchEntities(searchQuery)
         catalogSearchResults = try database.searchCatalog(searchQuery)
+        pathTargetOptions = Self.makePathTargetOptions(entities: allEntities, components: components, certifications: certifications)
         if pathStartID.isEmpty {
             pathStartID = allEntities.first?.id ?? ""
         }
-        if pathEndID.isEmpty {
-            pathEndID = allEntities.dropFirst().first?.id ?? allEntities.first?.id ?? ""
+        if pathEndID.isEmpty || !pathTargetOptions.contains(where: { $0.id == pathEndID }) {
+            pathEndID = pathTargetOptions.dropFirst().first?.id ?? pathTargetOptions.first?.id ?? ""
         }
     }
 
@@ -389,6 +403,19 @@ public final class AtlasAppModel: ObservableObject {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_ "))
         let scalars = value.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
         return String(scalars).trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "-")
+    }
+
+    private static func makePathTargetOptions(entities: [Entity], components: [Component], certifications: [Certification]) -> [PathEndpointOption] {
+        let entityOptions = entities.map { entity in
+            PathEndpointOption(id: entity.id, label: entity.canonicalName, kind: entity.entityType)
+        }
+        let componentOptions = components.map { component in
+            PathEndpointOption(id: component.id, label: component.name, kind: .component)
+        }
+        let certificationOptions = certifications.map { certification in
+            PathEndpointOption(id: certification.id, label: certification.name, kind: .certification)
+        }
+        return entityOptions + componentOptions + certificationOptions
     }
 
     private static func researchCardMarkdown(detail: WatchlistDetail, relationships: [RelationshipSummary]) -> String {
