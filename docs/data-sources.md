@@ -27,7 +27,7 @@ The default database includes a public seed from the ANS Online Buyers Guide, mi
 
 These rows are open supplier-directory metadata. They prove that an entity appeared in a public directory category; they do not, by themselves, prove a direct contract, qualified supplier status, reactor-project participation, current revenue exposure, or current product availability.
 
-The default database also includes a small SEC company ticker/exchange enrichment file for direct ANS supplier matches. These rows come from `https://www.sec.gov/files/company_tickers_exchange.json` and add public status, ticker, exchange, security nodes, and SEC-backed metadata evidence. They do not include live prices, calculated market caps, valuation metrics, or investment recommendations.
+The default database also includes a small SEC company ticker/exchange enrichment file for 20 direct supplier, certificate-holder, and project-participant issuer matches. These rows come from `https://www.sec.gov/files/company_tickers_exchange.json` and add public status, ticker, exchange, security nodes, and SEC-backed metadata evidence. They do not include live prices, calculated market caps, valuation metrics, or investment recommendations.
 
 The default database now includes a curated NRC vendor QA inspection seed mirrored in `data/public/nrc_vendor_inspection_reports.csv`. These rows use official NRC vendor inspection report URLs and accession numbers to add `inspected_by` relationships and `regulatory_inspection` evidence. They prove that the NRC published an inspection report for the named supplier or facility and scope; they do not prove a purchase order, customer relationship, formal qualification status, current availability, or current revenue exposure.
 

@@ -8,21 +8,23 @@ struct HomeDashboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    StatTile(title: "Companies", value: model.coverageStats.companyCount.formatted(), systemImage: "building.2")
-                    StatTile(title: "Public", value: model.coverageStats.publicCompanyCount.formatted(), systemImage: "chart.line.uptrend.xyaxis")
+                    StatTile(title: "Catalog Companies", value: model.coverageStats.companyCount.formatted(), systemImage: "building.2")
+                    StatTile(title: "Public Issuers", value: model.coverageStats.publicCompanyCount.formatted(), systemImage: "chart.line.uptrend.xyaxis")
                     StatTile(title: "Evidence", value: model.coverageStats.evidenceCount.formatted(), systemImage: "doc.text.magnifyingglass")
-                    StatTile(title: "Visible Nodes", value: model.graph.stats.nodeCount.formatted(), systemImage: "circle.grid.cross")
+                    StatTile(title: "Canvas Nodes", value: model.graph.stats.nodeCount.formatted(), systemImage: "circle.grid.cross")
                 }
 
                 HStack {
                     Label("\(model.graph.stats.edgeCount.formatted()) visible edges", systemImage: "point.3.connected.trianglepath.dotted")
                     Label("\(model.graph.stats.hiddenCount.formatted()) hidden by filters/canvas cap", systemImage: "eye.slash")
+                    Label("\(model.coverageStats.companyCount.formatted()) companies in catalog", systemImage: "list.bullet.rectangle")
                     Spacer()
                     Button {
                         model.selectedSection = .companies
                     } label: {
-                        Label("Open companies", systemImage: "building.2")
+                        Label("Companies", systemImage: "building.2")
                     }
+                    .help("Open companies")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -77,7 +79,7 @@ private struct PublicEquityResearchSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Public Equities to Research")
+                Text("Public Issuers to Research")
                     .font(.headline)
                 Spacer()
                 Text("\(model.publicEquityCandidates.count.formatted()) candidates")
@@ -133,10 +135,21 @@ private struct PublicEquityResearchSection: View {
                                         .padding(.vertical, 3)
                                         .background(.quaternary)
                                         .clipShape(RoundedRectangle(cornerRadius: 5))
+                                    Text("Score \(candidate.researchScore)")
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(.quaternary)
+                                        .clipShape(RoundedRectangle(cornerRadius: 5))
                                 }
                                 if !candidate.componentNames.isEmpty {
                                     Text(candidate.componentNames.prefix(4).joined(separator: ", "))
                                         .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if !candidate.rankingSignals.isEmpty {
+                                    Text(candidate.rankingSignals.prefix(3).joined(separator: "; "))
+                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                                 HStack(spacing: 12) {

@@ -142,7 +142,10 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(model.coverageStats.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
+        XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:deep-fission" })
 
         model.publicEquityMinimumMarketCapMillions = "2,000"
         model.applyPublicEquityFilters()
@@ -163,6 +166,9 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertFalse(model.publicEquityCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:thermo-fisher-scientific" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:curtiss-wright" })
+        let thermo = try XCTUnwrap(model.publicEquityCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
+        XCTAssertGreaterThan(thermo.researchScore, 0)
+        XCTAssertTrue(thermo.rankingSignals.contains { $0.contains("regulator/cert/filing") })
     }
 
     func testCompanySelectionLoadsEvidenceSortedByStrength() throws {

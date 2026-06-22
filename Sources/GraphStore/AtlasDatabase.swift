@@ -72,6 +72,8 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
     public var evidenceCount: Int
     public var bestSourceTrust: Int
     public var qualifiedSourceCount: Int
+    public var researchScore: Int
+    public var rankingSignals: [String]
     public var componentNames: [String]
 
     public init(
@@ -80,6 +82,8 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
         evidenceCount: Int,
         bestSourceTrust: Int,
         qualifiedSourceCount: Int,
+        researchScore: Int = 0,
+        rankingSignals: [String] = [],
         componentNames: [String]
     ) {
         self.entity = entity
@@ -87,6 +91,8 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
         self.evidenceCount = evidenceCount
         self.bestSourceTrust = bestSourceTrust
         self.qualifiedSourceCount = qualifiedSourceCount
+        self.researchScore = researchScore
+        self.rankingSignals = rankingSignals
         self.componentNames = componentNames
     }
 }
@@ -638,19 +644,45 @@ public final class AtlasDatabase: @unchecked Sendable {
                     requiresQualifiedSource ? 1 : 0
                 ])
 
-            return rows.map { row in
+            let candidates = rows.map { row in
+                let entity = Self.entity(from: row)
+                let relationshipCount: Int = row["relationship_count"]
+                let evidenceCount: Int = row["evidence_count"]
+                let bestSourceTrust: Int = row["best_source_trust"]
+                let qualifiedSourceCount: Int = row["qualified_source_count"]
                 let components = (row["component_names"] as String?)
                     .map { names in
                         Array(Set(names.split(separator: "\u{1F}").map(String.init))).sorted()
                     } ?? []
                 return PublicEquityCandidate(
-                    entity: Self.entity(from: row),
-                    relationshipCount: row["relationship_count"],
-                    evidenceCount: row["evidence_count"],
-                    bestSourceTrust: row["best_source_trust"],
-                    qualifiedSourceCount: row["qualified_source_count"],
+                    entity: entity,
+                    relationshipCount: relationshipCount,
+                    evidenceCount: evidenceCount,
+                    bestSourceTrust: bestSourceTrust,
+                    qualifiedSourceCount: qualifiedSourceCount,
+                    researchScore: Self.publicEquityResearchScore(
+                        entity: entity,
+                        relationshipCount: relationshipCount,
+                        evidenceCount: evidenceCount,
+                        bestSourceTrust: bestSourceTrust,
+                        qualifiedSourceCount: qualifiedSourceCount
+                    ),
+                    rankingSignals: Self.publicEquityRankingSignals(
+                        entity: entity,
+                        relationshipCount: relationshipCount,
+                        evidenceCount: evidenceCount,
+                        bestSourceTrust: bestSourceTrust,
+                        qualifiedSourceCount: qualifiedSourceCount
+                    ),
                     componentNames: components
                 )
+            }
+            return candidates.sorted { lhs, rhs in
+                if lhs.researchScore != rhs.researchScore { return lhs.researchScore > rhs.researchScore }
+                if lhs.qualifiedSourceCount != rhs.qualifiedSourceCount { return lhs.qualifiedSourceCount > rhs.qualifiedSourceCount }
+                if lhs.evidenceCount != rhs.evidenceCount { return lhs.evidenceCount > rhs.evidenceCount }
+                if lhs.bestSourceTrust != rhs.bestSourceTrust { return lhs.bestSourceTrust > rhs.bestSourceTrust }
+                return lhs.entity.canonicalName.localizedStandardCompare(rhs.entity.canonicalName) == .orderedAscending
             }
         }
     }
@@ -1881,6 +1913,49 @@ private extension AtlasDatabase {
         let suffixes: Set<String> = ["inc", "llc", "ltd", "limited", "corp", "corporation", "company", "co", "gmbh", "sa", "ag", "plc", "holdings", "group"]
         words.removeAll { suffixes.contains($0) }
         return words.joined(separator: "-")
+    }
+
+    static func publicEquityResearchScore(
+        entity: Entity,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        bestSourceTrust: Int,
+        qualifiedSourceCount: Int
+    ) -> Int {
+        let sourceScore = min(22, bestSourceTrust / 4)
+        let qualifiedScore = min(22, qualifiedSourceCount * 5)
+        let evidenceScore = min(18, evidenceCount / 20)
+        let relationshipScore = min(12, relationshipCount / 40)
+        let entityScore = (entity.evidenceStrength ?? 0) / 12
+            + (entity.componentCriticality ?? 0) / 15
+            + (entity.bottleneckScore ?? 0) / 12
+        return min(100, sourceScore + qualifiedScore + evidenceScore + relationshipScore + entityScore)
+    }
+
+    static func publicEquityRankingSignals(
+        entity: Entity,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        bestSourceTrust: Int,
+        qualifiedSourceCount: Int
+    ) -> [String] {
+        var signals: [String] = []
+        if qualifiedSourceCount > 0 {
+            signals.append("\(qualifiedSourceCount) regulator/cert/filing signals")
+        }
+        if bestSourceTrust > 0 {
+            signals.append("best source trust \(bestSourceTrust)")
+        }
+        if evidenceCount > 0 {
+            signals.append("\(evidenceCount) evidence rows")
+        }
+        if relationshipCount > 0 {
+            signals.append("\(relationshipCount) graph links")
+        }
+        if let evidenceStrength = entity.evidenceStrength, evidenceStrength > 0 {
+            signals.append("entity evidence \(evidenceStrength)")
+        }
+        return signals
     }
 
     static func passesEntityFilters(_ subject: Entity, target: GraphNode, filters: GraphFilters) -> Bool {
