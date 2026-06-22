@@ -51,6 +51,14 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(asmeNuclearCertificateRelationships, ASMENuclearCertificateSeedDataset.minimumRelationshipCount)
+        let reactorProjectRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [ReactorProjectSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(reactorProjectRelationships, ReactorProjectSeedDataset.minimumRelationshipCount)
         let coverage = try database.coverageStats()
         XCTAssertGreaterThanOrEqual(coverage.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount)
@@ -62,13 +70,17 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertEqual(bwxt.exchange, "NYSE")
         XCTAssertNotNil(try database.entity(id: "security:bwxt-listed-security"))
         XCTAssertNotNil(try database.entity(id: "company:doosan-enerbility"))
+        XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-3"))
+        XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-4"))
+        XCTAssertNotNil(try database.entity(id: "reactor_design:ap1000"))
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
         XCTAssertGreaterThan(graph.edges.count, 0)
         XCTAssertLessThanOrEqual(graph.edges.count, 450)
         XCTAssertGreaterThan(graph.stats.hiddenCount, 20_000)
-        let citedEdge = try XCTUnwrap(graph.edges.first { $0.id == "rel:demo:atlas-forge-large-forgings" })
+        let demoGraph = try database.loadGraph(filters: GraphFilters(searchQuery: "Atlas Forge"))
+        let citedEdge = try XCTUnwrap(demoGraph.edges.first { $0.id == "rel:demo:atlas-forge-large-forgings" })
         XCTAssertTrue(citedEdge.sourceTitles.contains("Synthetic demo data - not a public supplier claim"))
 
         let search = try database.searchEntities("Atlas Forge")
@@ -87,6 +99,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(asmeSearch.contains { $0.relationshipID == "rel:asme-cert:n-1149:n" })
         let certificationSearch = try database.searchCatalog("ASME NPT")
         XCTAssertTrue(certificationSearch.contains { $0.certificationID == "certification:asme-npt" })
+        let projectSearch = try database.searchCatalog("AP1000")
+        XCTAssertTrue(projectSearch.contains { $0.entityID == "reactor_design:ap1000" })
+        let vogtleSearch = try database.searchCatalog("Vogtle Unit 3")
+        XCTAssertTrue(vogtleSearch.contains { $0.entityID == "reactor_project:vogtle-unit-3" })
         let nrcSearch = try database.searchCatalog("ML23331A790")
         XCTAssertTrue(nrcSearch.contains { $0.relationshipID == "rel:nrc-vendor-inspection:ml23331a790" })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
@@ -104,6 +120,7 @@ final class GraphStoreTests: XCTestCase {
         let secMatchesURL = packageRoot.appendingPathComponent("data/public/sec_company_ticker_matches.csv")
         let nrcInspectionsURL = packageRoot.appendingPathComponent("data/public/nrc_vendor_inspection_reports.csv")
         let asmeCertificatesURL = packageRoot.appendingPathComponent("data/public/asme_nuclear_certificates.csv")
+        let reactorProjectRelationshipsURL = packageRoot.appendingPathComponent("data/public/reactor_project_relationships.csv")
         let companies = try String(contentsOf: companiesURL, encoding: .utf8)
         let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
         let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
@@ -111,6 +128,7 @@ final class GraphStoreTests: XCTestCase {
         let secMatches = try String(contentsOf: secMatchesURL, encoding: .utf8)
         let nrcInspections = try String(contentsOf: nrcInspectionsURL, encoding: .utf8)
         let asmeCertificates = try String(contentsOf: asmeCertificatesURL, encoding: .utf8)
+        let reactorProjectRelationships = try String(contentsOf: reactorProjectRelationshipsURL, encoding: .utf8)
 
         XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
         XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
@@ -139,6 +157,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(asmeCertificates.contains("company:westinghouse-electric-company-llc,Westinghouse Electric Company LLC,Westinghouse Electric Company LLC,USA,certification:asme-n,N,Nuclear Components,N-1149"))
         XCTAssertTrue(asmeCertificates.contains("company:curtiss-wright,Curtiss-Wright,Curtiss-Wright Flow Control Corporation,USA,certification:asme-nv,NV,Nuclear Safety Relief Valves,N-1949"))
         XCTAssertTrue(asmeCertificates.contains("https://caconnect.asme.org/directory"))
+        XCTAssertGreaterThanOrEqual(reactorProjectRelationships.split(whereSeparator: \.isNewline).count, 15)
+        XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:vogtle-unit-3,Vogtle Unit 3,uses_reactor_design,reactor_design:ap1000"))
+        XCTAssertTrue(reactorProjectRelationships.contains("company:doosan-enerbility,Doosan Enerbility,participates_in_project,reactor_project:vogtle-unit-3"))
+        XCTAssertTrue(reactorProjectRelationships.contains("https://www.energy.gov/edf/vogtle"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
@@ -312,6 +334,12 @@ final class GraphStoreTests: XCTestCase {
                 && summary.targetLabel == "ASME NV"
                 && summary.bestSourceTrust == 88
         })
+        let doosanSummaries = try database.relationshipSummaries(entityID: "company:doosan-enerbility")
+        XCTAssertTrue(doosanSummaries.contains { summary in
+            summary.predicate == .participatesInProject
+                && summary.targetID == "reactor_project:vogtle-unit-3"
+                && summary.confidenceScore == 90
+        })
         let thermoSummaries = try database.relationshipSummaries(entityID: "company:thermo-fisher-scientific")
         XCTAssertTrue(thermoSummaries.contains { summary in
             summary.predicate == .inspectedBy
@@ -425,7 +453,11 @@ final class GraphStoreTests: XCTestCase {
         let watchlist = try database.watchlist()
         XCTAssertTrue(watchlist.contains { $0.entity.id == "company:isotope-valve-systems" && $0.item.thesisNote == "Valve note" })
 
-        let snapshot = try database.loadGraph(filters: GraphFilters(includeInferred: true))
+        let snapshot = try database.loadGraph(filters: GraphFilters(
+            searchQuery: "Synthetic demo data",
+            minimumConfidence: 0,
+            includeInferred: true
+        ))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 

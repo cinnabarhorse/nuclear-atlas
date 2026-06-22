@@ -29,11 +29,32 @@ final class AtlasAppModelTests: XCTestCase {
             option.id == "component:large-forgings" && option.kind == .component
         })
 
+        model.focusNode(id: "company:atlas-forge-works")
         model.pathStartID = "company:atlas-forge-works"
         model.pathEndID = "component:large-forgings"
         model.findPath()
 
         XCTAssertEqual(model.pathResults.first?.nodeIDs, ["company:atlas-forge-works", "component:large-forgings"])
+    }
+
+    func testPathfinderCanTraceDoosanToAP1000Projects() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertTrue(model.pathTargetOptions.contains { option in
+            option.id == "reactor_design:ap1000" && option.kind == .reactorDesign
+        })
+
+        model.pathStartID = "company:doosan-enerbility"
+        model.pathEndID = "reactor_design:ap1000"
+        model.findPath()
+
+        let path = try XCTUnwrap(model.pathResults.first)
+        XCTAssertEqual(path.nodeIDs.first, "company:doosan-enerbility")
+        XCTAssertEqual(path.nodeIDs.last, "reactor_design:ap1000")
+        XCTAssertTrue(path.nodeIDs.contains("reactor_project:vogtle-unit-3") || path.nodeIDs.contains("reactor_project:vogtle-unit-4"))
+        XCTAssertGreaterThanOrEqual(path.minimumConfidence, 90)
     }
 
     func testPublicEquityMarketCapFilterAndWatchlistContext() throws {

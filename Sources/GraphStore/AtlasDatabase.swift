@@ -327,13 +327,21 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: [ASMENuclearCertificateSeedDataset.scope]
             ) ?? 0
         }
+        let reactorProjectRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [ReactorProjectSeedDataset.scope]
+            ) ?? 0
+        }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
         let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
         let shouldSeedPublicMarket = isFirstSeed || publicMarketRelationshipCount < PublicMarketSeedDataset.minimumRelationshipCount
         let shouldSeedNRCVendorInspections = isFirstSeed || nrcVendorInspectionRelationshipCount < NRCVendorInspectionSeedDataset.minimumRelationshipCount
         let shouldSeedASMENuclearCertificates = isFirstSeed || asmeNuclearCertificateRelationshipCount < ASMENuclearCertificateSeedDataset.minimumRelationshipCount
-        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections || shouldSeedASMENuclearCertificates else { return }
+        let shouldSeedReactorProjects = isFirstSeed || reactorProjectRelationshipCount < ReactorProjectSeedDataset.minimumRelationshipCount
+        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections || shouldSeedASMENuclearCertificates || shouldSeedReactorProjects else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
@@ -341,6 +349,7 @@ public final class AtlasDatabase: @unchecked Sendable {
             let publicMarketSeed = shouldSeedPublicMarket ? PublicMarketSeedDataset.make() : nil
             let nrcVendorInspectionSeed = shouldSeedNRCVendorInspections ? NRCVendorInspectionSeedDataset.make() : nil
             let asmeNuclearCertificateSeed = shouldSeedASMENuclearCertificates ? ASMENuclearCertificateSeedDataset.make() : nil
+            let reactorProjectSeed = shouldSeedReactorProjects ? ReactorProjectSeedDataset.make() : nil
             if shouldSeedPublicDirectory {
                 try Self.clearGeneratedPublicSeed(db)
             }
@@ -352,6 +361,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             }
             if shouldSeedASMENuclearCertificates {
                 try Self.clearGeneratedASMENuclearCertificateSeed(db)
+            }
+            if shouldSeedReactorProjects {
+                try Self.clearGeneratedReactorProjectSeed(db)
             }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
@@ -380,6 +392,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for source in asmeNuclearCertificateSeed?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
+            for source in reactorProjectSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
             for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
@@ -393,6 +408,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEntity(entity, db: db)
             }
             for entity in asmeNuclearCertificateSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in reactorProjectSeed?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for relationship in demo?.relationships ?? [] {
@@ -410,6 +428,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for relationship in asmeNuclearCertificateSeed?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
+            for relationship in reactorProjectSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
             for evidence in demo?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
@@ -423,6 +444,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEvidence(evidence, db: db)
             }
             for evidence in asmeNuclearCertificateSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in reactorProjectSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
@@ -1448,6 +1472,29 @@ private extension AtlasDatabase {
               AND NOT EXISTS (
                   SELECT 1 FROM relationships
                   WHERE relationships.object_certification_id = certifications.id
+              )
+            """)
+    }
+
+    static func clearGeneratedReactorProjectSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [ReactorProjectSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [ReactorProjectSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE (id LIKE 'source:doe:%'
+                OR id LIKE 'source:southern-nuclear:%'
+                OR id LIKE 'source:georgia-power:%'
+                OR id LIKE 'source:bechtel:%')
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
               )
             """)
     }

@@ -20,6 +20,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - SEC public company ticker/exchange enrichment for direct ANS supplier matches, modeled as source-backed metadata rather than live financial data.
 - NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, five certification nodes, and standards-body-backed `certified_for` evidence.
+- Reactor project/design seed for Vogtle Units 3 and 4, AP1000, Georgia Power, Southern Nuclear, Doosan Enerbility, Westinghouse, Bechtel, and Southern Company, enabling source-backed project/design paths such as Doosan Enerbility to AP1000.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
 
@@ -60,7 +61,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match, NRC vendor-inspection, and ASME certificate metadata files.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match, NRC vendor-inspection, ASME certificate, and reactor project metadata files.
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.

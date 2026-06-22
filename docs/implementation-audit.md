@@ -13,6 +13,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - SEC ticker/exchange enrichment for 16 direct ANS supplier matches, with security nodes and regulator-backed metadata evidence.
 - NRC vendor QA inspection seed with 25 official report rows, accession-numbered source documents, `inspected_by` relationships, and `regulatory_inspection` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, standards-body source metadata, five certification nodes, `certified_for` relationships, and `certification_record` evidence.
+- Reactor project/design starter seed with Vogtle Units 3 and 4, AP1000, project owner/operator context, Doosan Enerbility reactor-vessel project links, Westinghouse AP1000 context, and Bechtel project participation.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Home coverage stats and a searchable Companies directory that expose full company, public-company, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and a capped default snapshot so the full public seed remains searchable without overloading the initial canvas.
@@ -23,7 +24,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
-- Relationship pathfinder with alternative BFS paths from entity starts to entity, component, or certification targets.
+- Relationship pathfinder with alternative BFS paths from entity starts to entity, component, certification, reactor project, or reactor design targets.
 - Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, optional manually entered market-cap range, and regulator/certification/filing support, now populated by SEC-backed public company metadata plus NRC inspection and ASME certification evidence where matched.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Source adapters for manual ASME/ANS local claim CSVs and NRC vendor inspection CSV metadata, plus an SEC EDGAR interface for future explicit metadata import; NRC inspection report metadata is currently seeded as curated public facts, not automatically crawled.

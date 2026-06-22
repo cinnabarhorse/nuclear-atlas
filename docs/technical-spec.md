@@ -14,8 +14,8 @@
 ## Architecture
 
 - `Sources/CoreModels`: plain Swift value models and enums for entities, relationships, evidence, sources, imports, confidence tiers, and watchlist data.
-- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, and ASME nuclear certificate seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, public equity candidates with optional manual market-cap and qualified-source filters, and exports.
-- `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, BFS pathfinder for entity-to-entity and entity-to-component graph targets, and centrality scoring.
+- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, ASME nuclear certificate, and reactor project/design seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, public equity candidates with optional manual market-cap and qualified-source filters, and exports.
+- `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, BFS pathfinder for entity-to-entity, entity-to-component, certification, reactor-project, and reactor-design graph targets, and centrality scoring.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
 - `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, and an SEC EDGAR interface with no automated scraping.
 - `Sources/Scoring`: confidence scoring, source quality labels, and bottleneck scoring.
@@ -35,7 +35,7 @@ The store uses deterministic text IDs and migrations for:
 - `watchlist_items`
 - `entity_search` via SQLite FTS5
 
-Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the SEC metadata seed stores public ticker/exchange matches as `security` entities with regulator-backed `mentions` relationships; the NRC seed stores official vendor inspection report sources as `inspected_by` relationships with `regulatory_inspection` evidence; the ASME seed stores active nuclear certificate-holder metadata as `certified_for` relationships with `certification_record` evidence. The default graph snapshot is capped for rendering while the Companies directory, search, profiles, inspectors, exports, and database queries still use the full local store.
+Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the SEC metadata seed stores public ticker/exchange matches as `security` entities with regulator-backed `mentions` relationships; the NRC seed stores official vendor inspection report sources as `inspected_by` relationships with `regulatory_inspection` evidence; the ASME seed stores active nuclear certificate-holder metadata as `certified_for` relationships with `certification_record` evidence; the reactor project seed stores Vogtle/AP1000 owner, operator, design, and participant metadata as project/design relationships with public source evidence. The default graph snapshot is capped for rendering while the Companies directory, search, profiles, inspectors, exports, and database queries still use the full local store.
 
 ## Import Flow
 
