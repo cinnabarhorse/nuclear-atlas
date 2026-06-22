@@ -187,6 +187,28 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:deep-fission" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:asp-isotopes-inc" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:korea-electric-power-corp" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:x-energy-inc" })
+
+        model.exportPublicIssuerResearchList()
+        XCTAssertEqual(model.exportedURLs.count, 2)
+        for url in model.exportedURLs {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        }
+        defer {
+            for url in model.exportedURLs {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        let csvURL = try XCTUnwrap(model.exportedURLs.first { $0.pathExtension == "csv" })
+        let markdownURL = try XCTUnwrap(model.exportedURLs.first { $0.pathExtension == "md" })
+        let csv = try String(contentsOf: csvURL, encoding: .utf8)
+        let markdown = try String(contentsOf: markdownURL, encoding: .utf8)
+        XCTAssertTrue(csv.contains("rank,company,ticker,exchange"))
+        XCTAssertTrue(csv.contains("X-Energy, Inc."))
+        XCTAssertTrue(csv.contains(",XE,Nasdaq,"))
+        XCTAssertTrue(markdown.contains("# Public Issuer Research List"))
+        XCTAssertTrue(markdown.contains("X-Energy, Inc."))
+        XCTAssertTrue(markdown.contains("not an investment recommendation"))
 
         model.publicEquityMinimumMarketCapMillions = "2,000"
         model.applyPublicEquityFilters()

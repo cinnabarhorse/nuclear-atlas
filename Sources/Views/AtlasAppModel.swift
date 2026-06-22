@@ -558,6 +558,27 @@ public final class AtlasAppModel: ObservableObject {
         }
     }
 
+    public func exportPublicIssuerResearchList() {
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasPublicIssuers", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let csvURL = directory.appendingPathComponent("public-issuer-research-list.csv")
+            let markdownURL = directory.appendingPathComponent("public-issuer-research-list.md")
+            let filterSummary = publicIssuerFilterSummary()
+            try Self.publicIssuerResearchListCSV(candidates: publicEquityCandidates)
+                .write(to: csvURL, atomically: true, encoding: .utf8)
+            try Self.publicIssuerResearchListMarkdown(candidates: publicEquityCandidates, filterSummary: filterSummary)
+                .write(to: markdownURL, atomically: true, encoding: .utf8)
+
+            exportedURLs = [csvURL, markdownURL]
+            statusMessage = "Exported \(publicEquityCandidates.count) public issuer candidate(s)"
+        } catch {
+            report(error)
+        }
+    }
+
     public func exportSelectedCompanyResearchCard() {
         guard let entity = selectedEntity else {
             statusMessage = "Select a company before exporting a research card"
@@ -686,6 +707,23 @@ public final class AtlasAppModel: ObservableObject {
             )
         }
         return summaries
+    }
+
+    private func publicIssuerFilterSummary() -> [String] {
+        var filters: [String] = []
+        if let minimum = Self.nonEmpty(publicEquityMinimumMarketCapMillions) {
+            filters.append("Minimum market cap: $\(minimum)M")
+        }
+        if let maximum = Self.nonEmpty(publicEquityMaximumMarketCapMillions) {
+            filters.append("Maximum market cap: $\(maximum)M")
+        }
+        if let component = Self.nonEmpty(publicEquityComponentQuery) {
+            filters.append("Component query: \(component)")
+        }
+        if publicEquityRequiresQualifiedSource {
+            filters.append("Requires regulator/certification/filing source")
+        }
+        return filters
     }
 
     private static func marketCapUSD(fromMillionsText text: String, label: String) throws -> Int? {
@@ -857,6 +895,90 @@ public final class AtlasAppModel: ObservableObject {
 
         This card is a source trail, not an investment recommendation.
         """
+    }
+
+    private static func publicIssuerResearchListCSV(candidates: [PublicEquityCandidate]) -> String {
+        let header = csvRow([
+            "rank",
+            "company",
+            "ticker",
+            "exchange",
+            "public_status",
+            "manual_market_cap_usd",
+            "research_score",
+            "relationship_count",
+            "evidence_count",
+            "qualified_source_count",
+            "best_source_trust",
+            "component_names",
+            "ranking_signals",
+            "nuclear_exposure_note",
+            "investability_note",
+            "open_questions"
+        ])
+        let rows = candidates.enumerated().map { offset, candidate in
+            csvRow([
+                String(offset + 1),
+                candidate.entity.canonicalName,
+                candidate.entity.ticker ?? "",
+                candidate.entity.exchange ?? "",
+                candidate.entity.publicStatus.displayName,
+                candidate.entity.manualMarketCapUSD.map(String.init) ?? "",
+                String(candidate.researchScore),
+                String(candidate.relationshipCount),
+                String(candidate.evidenceCount),
+                String(candidate.qualifiedSourceCount),
+                String(candidate.bestSourceTrust),
+                candidate.componentNames.joined(separator: "; "),
+                candidate.rankingSignals.joined(separator: "; "),
+                candidate.entity.nuclearExposureNote ?? "",
+                candidate.entity.investabilityNote ?? "",
+                candidate.entity.openQuestions ?? ""
+            ])
+        }
+        return ([header] + rows).joined(separator: "\n") + "\n"
+    }
+
+    private static func publicIssuerResearchListMarkdown(candidates: [PublicEquityCandidate], filterSummary: [String]) -> String {
+        let filters = filterSummary.isEmpty ? "None" : filterSummary.map { "- \($0)" }.joined(separator: "\n")
+        let rows = candidates.enumerated().map { offset, candidate in
+            let ticker = [candidate.entity.ticker, candidate.entity.exchange].compactMap(\.self).joined(separator: " · ")
+            let components = candidate.componentNames.prefix(8).joined(separator: ", ")
+            let signals = candidate.rankingSignals.prefix(5).joined(separator: "; ")
+            return """
+            \(offset + 1). \(candidate.entity.canonicalName)\(ticker.isEmpty ? "" : " (\(ticker))")
+               - Score: \(candidate.researchScore)
+               - Source signals: \(candidate.qualifiedSourceCount) qualified, trust \(candidate.bestSourceTrust), \(candidate.evidenceCount) evidence row(s)
+               - Components: \(components.isEmpty ? "No component exposure in current filter." : components)
+               - Signals: \(signals.isEmpty ? "No ranking signals." : signals)
+            """
+        }.joined(separator: "\n")
+
+        return """
+        # Public Issuer Research List
+
+        Candidates: \(candidates.count)
+        Exported: \(DateParsing.requiredString(Date()))
+
+        ## Active Filters
+        \(filters)
+
+        ## Candidates
+        \(rows.isEmpty ? "No public issuer candidates match the current filters." : rows)
+
+        This list is a research aid, not an investment recommendation.
+        """
+    }
+
+    private static func csvRow(_ fields: [String]) -> String {
+        fields.map { field in
+            let escaped = field.replacingOccurrences(of: "\"", with: "\"\"")
+            if escaped.contains(",") || escaped.contains("\n") || escaped.contains("\"") {
+                return "\"\(escaped)\""
+            }
+            return escaped
+        }
+        .joined(separator: ",")
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

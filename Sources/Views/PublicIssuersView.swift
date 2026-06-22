@@ -10,14 +10,24 @@ struct PublicIssuersView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 12)], spacing: 12) {
                 PublicIssuerMetric(title: "Candidates", value: model.publicEquityCandidates.count, systemImage: "chart.line.uptrend.xyaxis")
                 PublicIssuerMetric(title: "Ticker Links", value: model.coverageStats.marketLinkedCompanyCount, systemImage: "building.columns")
+                PublicIssuerMetric(title: "Catalog Companies", value: model.coverageStats.companyCount, systemImage: "building.2")
                 PublicIssuerMetric(title: "Qualified Source", value: qualifiedCount, systemImage: "checkmark.seal")
                 PublicIssuerMetric(title: "Evidence", value: model.coverageStats.evidenceCount, systemImage: "doc.text.magnifyingglass")
             }
 
-            PublicIssuerFilterBar(model: model)
+            HStack(alignment: .top, spacing: 12) {
+                PublicIssuerFilterBar(model: model)
+                Spacer(minLength: 12)
+                Button {
+                    model.exportPublicIssuerResearchList()
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.down")
+                }
+                .help("Export the current public issuer research list")
+            }
 
             List(model.publicEquityCandidates) { candidate in
                 Button {

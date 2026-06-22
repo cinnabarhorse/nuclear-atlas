@@ -168,9 +168,11 @@ private struct PublicEquityResearchSection: View {
                 Text("Public Issuers to Research")
                     .font(.headline)
                 Spacer()
-                Text("\(model.publicEquityCandidates.count.formatted()) candidates")
+                Text("\(model.publicEquityCandidates.count.formatted()) candidates from \(model.coverageStats.marketLinkedCompanyCount.formatted()) ticker-linked companies")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 Button {
                     model.selectedSection = .publicIssuers
                 } label: {
