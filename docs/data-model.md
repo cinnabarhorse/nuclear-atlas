@@ -38,3 +38,7 @@ Demo rows may omit evidence only when they are explicitly scoped as `demo` and v
 The SQLite store builds an FTS5 `entity_search` table from entity names, aliases, descriptions, tickers, components, source titles, and watchlist notes.
 
 The sidebar exposes categorized local search results for companies, projects and reactor designs, components, certifications, source documents, watchlist notes, and other entities. Source and evidence text also participates in graph filtering so a source title or evidence quote can narrow the visible graph.
+
+## Export
+
+Selected graph export writes a JSON package plus CSV files. The package includes the rendered graph snapshot, selected relationships, evidence rows, and source documents. The CSV export includes `nodes.csv`, `edges.csv`, `relationships.csv`, `evidence.csv`, and `sources.csv` so an exported graph preserves the public evidence trail behind each selected relationship.

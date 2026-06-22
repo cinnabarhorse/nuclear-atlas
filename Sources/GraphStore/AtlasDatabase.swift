@@ -148,6 +148,20 @@ public struct AtlasSearchResult: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct SelectedGraphExportPackage: Codable, Hashable, Sendable {
+    public var snapshot: GraphSnapshot
+    public var relationships: [Relationship]
+    public var evidence: [Evidence]
+    public var sources: [SourceDocument]
+
+    public init(snapshot: GraphSnapshot, relationships: [Relationship], evidence: [Evidence], sources: [SourceDocument]) {
+        self.snapshot = snapshot
+        self.relationships = relationships
+        self.evidence = evidence
+        self.sources = sources
+    }
+}
+
 public enum StoreValidationError: Error, LocalizedError, Equatable {
     case relationshipMissingEvidence(String)
     case sourceMissingRequiredField(String)
@@ -808,13 +822,59 @@ public final class AtlasDatabase: @unchecked Sendable {
         }
     }
 
+    private func exportDetails(relationshipIDs: [String]) throws -> (relationships: [Relationship], evidenceDetails: [EvidenceDetail]) {
+        guard !relationshipIDs.isEmpty else { return ([], []) }
+
+        return try dbQueue.read { db in
+            var relationships: [Relationship] = []
+            var evidenceDetails: [EvidenceDetail] = []
+
+            for relationshipID in relationshipIDs {
+                if let row = try Row.fetchOne(db, sql: "SELECT * FROM relationships WHERE id = ?", arguments: [relationshipID]) {
+                    relationships.append(Self.relationship(from: row))
+                }
+
+                let rows = try Row.fetchAll(db, sql: """
+                    SELECT e.*, s.id AS source_id_alias, s.title, s.source_type, s.publisher, s.author,
+                           s.publication_date, s.access_date, s.url, s.accession_number, s.license_note,
+                           s.archive_path, s.trust_level
+                    FROM evidence e
+                    JOIN sources s ON s.id = e.source_id
+                    WHERE e.relationship_id = ?
+                    ORDER BY s.trust_level DESC, e.created_at DESC
+                    """, arguments: [relationshipID])
+                evidenceDetails.append(contentsOf: rows.map { row in
+                    EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
+                })
+            }
+
+            return (relationships, evidenceDetails)
+        }
+    }
+
     public func exportSnapshot(_ snapshot: GraphSnapshot, to directory: URL) throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let relationshipIDs = snapshot.edges.map(\.id)
+        let exportDetails = try exportDetails(relationshipIDs: relationshipIDs)
+        let relationships = exportDetails.relationships
+        let evidenceDetails = exportDetails.evidenceDetails
+        let sourcesByID = evidenceDetails.reduce(into: [String: SourceDocument]()) { partialResult, detail in
+            partialResult[detail.source.id] = detail.source
+        }
+        let sources = Array(sourcesByID.values)
+            .sorted { $0.id < $1.id }
+
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let jsonURL = directory.appendingPathComponent("selected-graph.json")
-        try encoder.encode(snapshot).write(to: jsonURL)
+        let package = SelectedGraphExportPackage(
+            snapshot: snapshot,
+            relationships: relationships,
+            evidence: evidenceDetails.map(\.evidence),
+            sources: sources
+        )
+        try encoder.encode(package).write(to: jsonURL)
 
         let nodeRows = snapshot.nodes.map { node in
             [
@@ -837,11 +897,78 @@ public final class AtlasDatabase: @unchecked Sendable {
                 "source_count": "\(edge.sourceCount)"
             ]
         }
+        let relationshipRows = relationships.map { relationship in
+            [
+                "id": relationship.id,
+                "subject_entity_id": relationship.subjectEntityID,
+                "predicate": relationship.predicate.rawValue,
+                "object_entity_id": relationship.objectEntityID ?? "",
+                "object_component_id": relationship.objectComponentID ?? "",
+                "object_certification_id": relationship.objectCertificationID ?? "",
+                "object_text": relationship.objectText ?? "",
+                "relationship_scope": relationship.relationshipScope ?? "",
+                "confidence_score": "\(relationship.confidenceScore)",
+                "confidence_tier": relationship.confidenceTier.rawValue,
+                "review_status": relationship.reviewStatus.rawValue,
+                "first_seen_date": DateParsing.string(relationship.firstSeenDate) ?? "",
+                "last_seen_date": DateParsing.string(relationship.lastSeenDate) ?? ""
+            ]
+        }
+        let evidenceRows = evidenceDetails.map { detail in
+            [
+                "id": detail.evidence.id,
+                "relationship_id": detail.evidence.relationshipID,
+                "source_id": detail.evidence.sourceID,
+                "evidence_type": detail.evidence.evidenceType.rawValue,
+                "quote": detail.evidence.quote ?? "",
+                "page_number": detail.evidence.pageNumber.map(String.init) ?? "",
+                "section_title": detail.evidence.sectionTitle ?? "",
+                "confidence_delta": "\(detail.evidence.confidenceDelta)"
+            ]
+        }
+        let sourceRows = sources.map { source in
+            [
+                "id": source.id,
+                "title": source.title,
+                "source_type": source.sourceType.rawValue,
+                "publisher": source.publisher,
+                "author": source.author ?? "",
+                "publication_date": DateParsing.string(source.publicationDate) ?? "",
+                "access_date": DateParsing.requiredString(source.accessDate),
+                "url": source.url?.absoluteString ?? "",
+                "accession_number": source.accessionNumber ?? "",
+                "license_note": source.licenseNote ?? "",
+                "archive_path": source.archivePath ?? "",
+                "trust_level": "\(source.trustLevel)"
+            ]
+        }
         let nodesURL = directory.appendingPathComponent("nodes.csv")
         let edgesURL = directory.appendingPathComponent("edges.csv")
+        let relationshipsURL = directory.appendingPathComponent("relationships.csv")
+        let evidenceURL = directory.appendingPathComponent("evidence.csv")
+        let sourcesURL = directory.appendingPathComponent("sources.csv")
         try CSV.encode(rows: nodeRows, headers: ["id", "label", "type", "public_status", "country_code", "degree"]).write(to: nodesURL, atomically: true, encoding: .utf8)
         try CSV.encode(rows: edgeRows, headers: ["id", "source_id", "target_id", "predicate", "confidence_score", "confidence_tier", "source_count"]).write(to: edgesURL, atomically: true, encoding: .utf8)
-        return [jsonURL, nodesURL, edgesURL]
+        try CSV.encode(
+            rows: relationshipRows,
+            headers: [
+                "id", "subject_entity_id", "predicate", "object_entity_id", "object_component_id",
+                "object_certification_id", "object_text", "relationship_scope", "confidence_score",
+                "confidence_tier", "review_status", "first_seen_date", "last_seen_date"
+            ]
+        ).write(to: relationshipsURL, atomically: true, encoding: .utf8)
+        try CSV.encode(
+            rows: evidenceRows,
+            headers: ["id", "relationship_id", "source_id", "evidence_type", "quote", "page_number", "section_title", "confidence_delta"]
+        ).write(to: evidenceURL, atomically: true, encoding: .utf8)
+        try CSV.encode(
+            rows: sourceRows,
+            headers: [
+                "id", "title", "source_type", "publisher", "author", "publication_date",
+                "access_date", "url", "accession_number", "license_note", "archive_path", "trust_level"
+            ]
+        ).write(to: sourcesURL, atomically: true, encoding: .utf8)
+        return [jsonURL, nodesURL, edgesURL, relationshipsURL, evidenceURL, sourcesURL]
     }
 
     public func validateEvidenceCoverage() throws -> [StoreValidationError] {

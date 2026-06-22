@@ -20,11 +20,11 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Duplicate entity candidate detection and merge tool.
 - Relationship pathfinder with alternative BFS paths.
 - Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
-- Selected graph export to JSON and CSV.
+- Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, confidence scoring, contribution flow, product scope, and technical architecture.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, import atomicity, exports, public equity candidates, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, import atomicity, evidence-backed exports, public equity candidates, and duplicate merges.
 
 ## Deferred Beyond v0.1
 

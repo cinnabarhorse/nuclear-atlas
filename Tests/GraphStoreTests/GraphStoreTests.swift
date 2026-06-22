@@ -189,9 +189,34 @@ final class GraphStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let urls = try database.exportSnapshot(snapshot, to: directory)
-        XCTAssertEqual(urls.count, 3)
+        XCTAssertEqual(urls.count, 6)
+        XCTAssertEqual(Set(urls.map(\.lastPathComponent)), [
+            "selected-graph.json",
+            "nodes.csv",
+            "edges.csv",
+            "relationships.csv",
+            "evidence.csv",
+            "sources.csv"
+        ])
         for url in urls {
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         }
+
+        let packageData = try Data(contentsOf: directory.appendingPathComponent("selected-graph.json"))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let package = try decoder.decode(SelectedGraphExportPackage.self, from: packageData)
+        XCTAssertEqual(package.snapshot.edges.count, snapshot.edges.count)
+        XCTAssertFalse(package.relationships.isEmpty)
+        XCTAssertFalse(package.evidence.isEmpty)
+        XCTAssertFalse(package.sources.isEmpty)
+
+        let evidenceCSV = try String(contentsOf: directory.appendingPathComponent("evidence.csv"), encoding: .utf8)
+        XCTAssertTrue(evidenceCSV.contains("relationship_id,source_id,evidence_type"))
+        XCTAssertTrue(evidenceCSV.contains("Synthetic demo claim"))
+
+        let sourcesCSV = try String(contentsOf: directory.appendingPathComponent("sources.csv"), encoding: .utf8)
+        XCTAssertTrue(sourcesCSV.contains("title,source_type,publisher"))
+        XCTAssertTrue(sourcesCSV.contains("Nuclear Supply Atlas demo dataset"))
     }
 }
