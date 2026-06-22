@@ -43,6 +43,11 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(nrcVendorInspectionRelationships, NRCVendorInspectionSeedDataset.minimumRelationshipCount)
+        let coverage = try database.coverageStats()
+        XCTAssertGreaterThanOrEqual(coverage.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
+        XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount)
+        XCTAssertGreaterThanOrEqual(coverage.evidenceCount, PublicSeedDataset.minimumRelationshipCount)
+        XCTAssertGreaterThanOrEqual(coverage.sourceCount, PublicSeedDataset.directoryProfileCount)
         let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
         XCTAssertEqual(bwxt.publicStatus, .public)
         XCTAssertEqual(bwxt.ticker, "BWXT")
@@ -268,18 +273,20 @@ final class GraphStoreTests: XCTestCase {
         let recentEvidence = try database.recentEvidence(entityID: "company:atlas-forge-works", limit: 2)
         XCTAssertTrue(recentEvidence.contains { $0.source.id == "source:demo:synthetic-not-public-fact" })
 
-        let secQualifiedCandidates = try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true)
-        let bwxt = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:bwx-technologies-inc" })
+        let bwxt = try XCTUnwrap(candidates.first { $0.entity.id == "company:bwx-technologies-inc" })
         XCTAssertEqual(bwxt.entity.ticker, "BWXT")
-        XCTAssertGreaterThanOrEqual(bwxt.qualifiedSourceCount, 1)
+        XCTAssertEqual(bwxt.qualifiedSourceCount, 0)
         XCTAssertTrue(bwxt.componentNames.contains("Carbon Steel, Seamless"))
         XCTAssertFalse(bwxt.componentNames.contains("Seamless"))
-        let thermo = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
+
+        let exposureQualifiedCandidates = try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true)
+        XCTAssertFalse(exposureQualifiedCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
+        let thermo = try XCTUnwrap(exposureQualifiedCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
         XCTAssertEqual(thermo.entity.ticker, "TMO")
-        XCTAssertGreaterThanOrEqual(thermo.qualifiedSourceCount, 2)
-        let curtissWright = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:curtiss-wright" })
+        XCTAssertGreaterThanOrEqual(thermo.qualifiedSourceCount, 1)
+        let curtissWright = try XCTUnwrap(exposureQualifiedCandidates.first { $0.entity.id == "company:curtiss-wright" })
         XCTAssertEqual(curtissWright.entity.ticker, "CW")
-        XCTAssertGreaterThanOrEqual(curtissWright.qualifiedSourceCount, 3)
+        XCTAssertGreaterThanOrEqual(curtissWright.qualifiedSourceCount, 2)
         let thermoSummaries = try database.relationshipSummaries(entityID: "company:thermo-fisher-scientific")
         XCTAssertTrue(thermoSummaries.contains { summary in
             summary.predicate == .inspectedBy

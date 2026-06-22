@@ -7,11 +7,25 @@ struct HomeDashboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 12) {
-                    StatTile(title: "Nodes", value: "\(model.graph.stats.nodeCount)", systemImage: "circle.grid.cross")
-                    StatTile(title: "Edges", value: "\(model.graph.stats.edgeCount)", systemImage: "point.3.connected.trianglepath.dotted")
-                    StatTile(title: "Watchlist", value: "\(model.watchlist.count)", systemImage: "bookmark")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                    StatTile(title: "Companies", value: model.coverageStats.companyCount.formatted(), systemImage: "building.2")
+                    StatTile(title: "Public", value: model.coverageStats.publicCompanyCount.formatted(), systemImage: "chart.line.uptrend.xyaxis")
+                    StatTile(title: "Evidence", value: model.coverageStats.evidenceCount.formatted(), systemImage: "doc.text.magnifyingglass")
+                    StatTile(title: "Visible Nodes", value: model.graph.stats.nodeCount.formatted(), systemImage: "circle.grid.cross")
                 }
+
+                HStack {
+                    Label("\(model.graph.stats.edgeCount.formatted()) visible edges", systemImage: "point.3.connected.trianglepath.dotted")
+                    Label("\(model.graph.stats.hiddenCount.formatted()) hidden by filters/canvas cap", systemImage: "eye.slash")
+                    Spacer()
+                    Button {
+                        model.selectedSection = .companies
+                    } label: {
+                        Label("Open companies", systemImage: "building.2")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Watchlist")
@@ -62,8 +76,14 @@ private struct PublicEquityResearchSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Public Equities to Research")
-                .font(.headline)
+            HStack {
+                Text("Public Equities to Research")
+                    .font(.headline)
+                Spacer()
+                Text("\(model.publicEquityCandidates.count.formatted()) candidates")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             HStack(spacing: 8) {
                 TextField("Min $M", text: $model.publicEquityMinimumMarketCapMillions)

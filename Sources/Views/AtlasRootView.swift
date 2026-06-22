@@ -47,6 +47,8 @@ public struct AtlasRootView: View {
         switch model.selectedSection {
         case .home:
             HomeDashboardView(model: model)
+        case .companies:
+            CompanyDirectoryView(model: model)
         case .graph:
             GraphExplorerView(model: model)
         case .components:

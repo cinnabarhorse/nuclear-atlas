@@ -13,6 +13,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - SEC ticker/exchange enrichment for 16 direct ANS supplier matches, with security nodes and regulator-backed metadata evidence.
 - NRC vendor QA inspection seed with 25 official report rows, accession-numbered source documents, `inspected_by` relationships, and `regulatory_inspection` evidence.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
+- Home coverage stats and a searchable Companies directory that expose full company, public-company, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and a capped default snapshot so the full public seed remains searchable without overloading the initial canvas.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.

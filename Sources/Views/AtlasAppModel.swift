@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 
 public enum AtlasSection: String, CaseIterable, Identifiable {
     case home
+    case companies
     case graph
     case components
     case imports
@@ -19,6 +20,7 @@ public enum AtlasSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .home: "Home"
+        case .companies: "Companies"
         case .graph: "Graph"
         case .components: "Components"
         case .imports: "Imports"
@@ -30,6 +32,7 @@ public enum AtlasSection: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .home: "house"
+        case .companies: "building.2"
         case .graph: "point.3.connected.trianglepath.dotted"
         case .components: "shippingbox"
         case .imports: "tray.and.arrow.down"
@@ -80,6 +83,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var selectedSection: AtlasSection = .graph
     @Published public private(set) var graph = GraphSnapshot.empty
     @Published public private(set) var allEntities: [Entity] = []
+    @Published public private(set) var coverageStats = AtlasCoverageStats()
     @Published public private(set) var components: [Component] = []
     @Published public private(set) var certifications: [Certification] = []
     @Published public private(set) var searchResults: [Entity] = []
@@ -128,6 +132,7 @@ public final class AtlasAppModel: ObservableObject {
 
     public func refreshStaticData() throws {
         allEntities = try database.entities()
+        coverageStats = try database.coverageStats()
         components = try database.components()
         certifications = try database.certifications()
         searchResults = try database.searchEntities(searchQuery)

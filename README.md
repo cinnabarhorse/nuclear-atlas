@@ -13,10 +13,10 @@ The app is built for research workflows, not stock recommendations. It helps use
 - CSV and JSON claim import with an editable human review queue.
 - Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
-- Node inspector with company evidence sorted by source strength, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
+- Node inspector with company evidence sorted by source strength, edge inspector, source-quality evidence panel, full company directory, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
 - Optional manually entered market-cap metadata, qualified-source filtering, and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Deterministic confidence scoring.
-- Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges.
+- Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the capped graph canvas.
 - SEC public company ticker/exchange enrichment for direct ANS supplier matches, modeled as source-backed metadata rather than live financial data.
 - NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - Synthetic demo dataset clearly marked as demo data.

@@ -91,6 +91,31 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct AtlasCoverageStats: Hashable, Sendable {
+    public var companyCount: Int
+    public var publicCompanyCount: Int
+    public var componentCount: Int
+    public var relationshipCount: Int
+    public var evidenceCount: Int
+    public var sourceCount: Int
+
+    public init(
+        companyCount: Int = 0,
+        publicCompanyCount: Int = 0,
+        componentCount: Int = 0,
+        relationshipCount: Int = 0,
+        evidenceCount: Int = 0,
+        sourceCount: Int = 0
+    ) {
+        self.companyCount = companyCount
+        self.publicCompanyCount = publicCompanyCount
+        self.componentCount = componentCount
+        self.relationshipCount = relationshipCount
+        self.evidenceCount = evidenceCount
+        self.sourceCount = sourceCount
+    }
+}
+
 public struct EntityMergeCandidate: Identifiable, Hashable, Sendable {
     public var id: String { "\(primary.id)|\(duplicate.id)" }
     public var primary: Entity
@@ -532,8 +557,11 @@ public final class AtlasDatabase: @unchecked Sendable {
                        COUNT(DISTINCT ev.id) AS evidence_count,
                        COALESCE(MAX(s.trust_level), 0) AS best_source_trust,
                        SUM(CASE
-                           WHEN s.source_type IN ('regulator', 'standards_body', 'filing')
-                             OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
+                           WHEN r.relationship_scope != ?
+                            AND (
+                                s.source_type IN ('regulator', 'standards_body', 'filing')
+                                OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
+                            )
                            THEN 1 ELSE 0
                        END) AS qualified_source_count,
                        GROUP_CONCAT(c.name, char(31)) AS component_names
@@ -552,6 +580,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                          best_source_trust DESC,
                          relationship_count DESC
                 """, arguments: [
+                    PublicMarketSeedDataset.scope,
                     minimumConfidence,
                     minimumManualMarketCapUSD, minimumManualMarketCapUSD,
                     maximumManualMarketCapUSD, maximumManualMarketCapUSD,
@@ -572,6 +601,25 @@ public final class AtlasDatabase: @unchecked Sendable {
                     componentNames: components
                 )
             }
+        }
+    }
+
+    public func coverageStats() throws -> AtlasCoverageStats {
+        try dbQueue.read { db in
+            AtlasCoverageStats(
+                companyCount: try Int.fetchOne(
+                    db,
+                    sql: "SELECT COUNT(*) FROM entities WHERE entity_type = 'company'"
+                ) ?? 0,
+                publicCompanyCount: try Int.fetchOne(
+                    db,
+                    sql: "SELECT COUNT(*) FROM entities WHERE entity_type = 'company' AND public_status = 'public'"
+                ) ?? 0,
+                componentCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM components") ?? 0,
+                relationshipCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM relationships") ?? 0,
+                evidenceCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM evidence") ?? 0,
+                sourceCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sources") ?? 0
+            )
         }
     }
 

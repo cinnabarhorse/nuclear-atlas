@@ -1,6 +1,6 @@
 import CoreModels
 import Foundation
-import GraphStore
+@testable import GraphStore
 import Views
 import XCTest
 
@@ -41,6 +41,8 @@ final class AtlasAppModelTests: XCTestCase {
         let model = AtlasAppModel(database: database)
         model.start()
 
+        XCTAssertGreaterThanOrEqual(model.coverageStats.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
+        XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
 
         model.publicEquityMinimumMarketCapMillions = "2,000"
@@ -59,7 +61,9 @@ final class AtlasAppModelTests: XCTestCase {
 
         model.publicEquityMinimumMarketCapMillions = ""
         model.applyPublicEquityFilters()
-        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
+        XCTAssertFalse(model.publicEquityCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:thermo-fisher-scientific" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:curtiss-wright" })
     }
 
     func testCompanySelectionLoadsEvidenceSortedByStrength() throws {
