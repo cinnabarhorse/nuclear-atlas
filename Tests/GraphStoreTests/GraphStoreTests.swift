@@ -17,6 +17,8 @@ final class GraphStoreTests: XCTestCase {
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
         XCTAssertGreaterThan(graph.edges.count, 0)
+        let citedEdge = try XCTUnwrap(graph.edges.first { $0.id == "rel:demo:atlas-forge-large-forgings" })
+        XCTAssertTrue(citedEdge.sourceTitles.contains("Synthetic demo data - not a public supplier claim"))
 
         let search = try database.searchEntities("Forge")
         XCTAssertEqual(search.first?.canonicalName, "Atlas Forge Works")
@@ -284,6 +286,10 @@ final class GraphStoreTests: XCTestCase {
         let evidenceCSV = try String(contentsOf: directory.appendingPathComponent("evidence.csv"), encoding: .utf8)
         XCTAssertTrue(evidenceCSV.contains("relationship_id,source_id,evidence_type"))
         XCTAssertTrue(evidenceCSV.contains("Synthetic demo claim"))
+
+        let edgesCSV = try String(contentsOf: directory.appendingPathComponent("edges.csv"), encoding: .utf8)
+        XCTAssertTrue(edgesCSV.contains("source_titles"))
+        XCTAssertTrue(edgesCSV.contains("Synthetic demo data - not a public supplier claim"))
 
         let sourcesCSV = try String(contentsOf: directory.appendingPathComponent("sources.csv"), encoding: .utf8)
         XCTAssertTrue(sourcesCSV.contains("title,source_type,publisher"))

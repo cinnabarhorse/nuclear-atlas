@@ -643,9 +643,11 @@ public final class AtlasDatabase: @unchecked Sendable {
             let componentRows = try Row.fetchAll(db, sql: "SELECT * FROM components")
             let certificationRows = try Row.fetchAll(db, sql: "SELECT * FROM certifications")
             let relationships = try Row.fetchAll(db, sql: """
-                SELECT r.*, COUNT(e.id) AS evidence_count
+                SELECT r.*, COUNT(e.id) AS evidence_count,
+                       GROUP_CONCAT(DISTINCT s.title) AS source_titles
                 FROM relationships r
                 LEFT JOIN evidence e ON e.relationship_id = r.id
+                LEFT JOIN sources s ON s.id = e.source_id
                 GROUP BY r.id
                 ORDER BY r.confidence_score DESC
                 """)
@@ -682,6 +684,7 @@ public final class AtlasDatabase: @unchecked Sendable {
             for row in relationships {
                 let relationship = Self.relationship(from: row)
                 let evidenceCount: Int = row["evidence_count"]
+                let sourceTitles = Self.csvList(row["source_titles"] as String?)
                 guard relationship.confidenceScore >= filters.minimumConfidence else {
                     hidden += 1
                     continue
@@ -757,6 +760,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                     confidenceScore: relationship.confidenceScore,
                     confidenceTier: relationship.confidenceTier,
                     sourceCount: evidenceCount,
+                    sourceTitles: sourceTitles,
                     isInferred: relationship.predicate == .likelyRelatedTo,
                     hasUnsupportedDemoWarning: relationship.relationshipScope == "demo" && evidenceCount == 0
                 ))
@@ -963,7 +967,8 @@ public final class AtlasDatabase: @unchecked Sendable {
                 "predicate": edge.predicate.rawValue,
                 "confidence_score": "\(edge.confidenceScore)",
                 "confidence_tier": edge.confidenceTier.rawValue,
-                "source_count": "\(edge.sourceCount)"
+                "source_count": "\(edge.sourceCount)",
+                "source_titles": edge.sourceTitles.joined(separator: "; ")
             ]
         }
         let relationshipRows = relationships.map { relationship in
@@ -1017,7 +1022,7 @@ public final class AtlasDatabase: @unchecked Sendable {
         let evidenceURL = directory.appendingPathComponent("evidence.csv")
         let sourcesURL = directory.appendingPathComponent("sources.csv")
         try CSV.encode(rows: nodeRows, headers: ["id", "label", "type", "public_status", "country_code", "degree"]).write(to: nodesURL, atomically: true, encoding: .utf8)
-        try CSV.encode(rows: edgeRows, headers: ["id", "source_id", "target_id", "predicate", "confidence_score", "confidence_tier", "source_count"]).write(to: edgesURL, atomically: true, encoding: .utf8)
+        try CSV.encode(rows: edgeRows, headers: ["id", "source_id", "target_id", "predicate", "confidence_score", "confidence_tier", "source_count", "source_titles"]).write(to: edgesURL, atomically: true, encoding: .utf8)
         try CSV.encode(
             rows: relationshipRows,
             headers: [
@@ -1557,5 +1562,12 @@ private extension AtlasDatabase {
 
     static func tags(from string: String) -> [String] {
         string.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    static func csvList(_ string: String?) -> [String] {
+        string?
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty } ?? []
     }
 }

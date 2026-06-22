@@ -117,10 +117,17 @@ private struct PathResultCard: View {
                     Button {
                         model.selectEdge(id: edge.id)
                     } label: {
-                        HStack(spacing: 6) {
-                            Text(edge.predicate.displayName)
-                            Text("\(edge.confidenceScore)")
-                            Label("\(edge.sourceCount)", systemImage: "doc.text")
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(edge.predicate.displayName)
+                                Text("\(edge.confidenceScore)")
+                                Label("\(edge.sourceCount)", systemImage: "doc.text")
+                            }
+                            if !edge.sourceTitles.isEmpty {
+                                Text(edge.sourceTitles.prefix(2).joined(separator: ", "))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
                         .font(.caption2)
                     }

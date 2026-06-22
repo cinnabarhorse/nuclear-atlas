@@ -58,6 +58,7 @@ public struct GraphEdge: Identifiable, Codable, Hashable, Sendable {
     public var confidenceScore: Int
     public var confidenceTier: ConfidenceTier
     public var sourceCount: Int
+    public var sourceTitles: [String]
     public var isInferred: Bool
     public var hasUnsupportedDemoWarning: Bool
 
@@ -69,6 +70,7 @@ public struct GraphEdge: Identifiable, Codable, Hashable, Sendable {
         confidenceScore: Int,
         confidenceTier: ConfidenceTier? = nil,
         sourceCount: Int = 0,
+        sourceTitles: [String] = [],
         isInferred: Bool = false,
         hasUnsupportedDemoWarning: Bool = false
     ) {
@@ -79,6 +81,7 @@ public struct GraphEdge: Identifiable, Codable, Hashable, Sendable {
         self.confidenceScore = confidenceScore
         self.confidenceTier = confidenceTier ?? ConfidenceTier(score: confidenceScore)
         self.sourceCount = sourceCount
+        self.sourceTitles = sourceTitles
         self.isInferred = isInferred
         self.hasUnsupportedDemoWarning = hasUnsupportedDemoWarning
     }
