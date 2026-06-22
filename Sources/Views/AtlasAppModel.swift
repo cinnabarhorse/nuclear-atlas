@@ -89,6 +89,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var selectedEntity: Entity?
     @Published public private(set) var selectedRelationship: Relationship?
     @Published public private(set) var evidenceDetails: [EvidenceDetail] = []
+    @Published public private(set) var selectedEntityEvidenceDetails: [EvidenceDetail] = []
     @Published public private(set) var selectedEntityRelationships: [RelationshipSummary] = []
     @Published public private(set) var publicEquityCandidates: [PublicEquityCandidate] = []
     @Published public private(set) var duplicateCandidates: [EntityMergeCandidate] = []
@@ -97,6 +98,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var searchQuery = ""
     @Published public var publicEquityMinimumMarketCapMillions = ""
     @Published public var publicEquityMaximumMarketCapMillions = ""
+    @Published public var publicEquityRequiresQualifiedSource = false
     @Published public var pathStartID = ""
     @Published public var pathEndID = ""
     @Published public private(set) var pathTargetOptions: [PathEndpointOption] = []
@@ -173,6 +175,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedEntity = nil
             selectedRelationship = nil
             evidenceDetails = []
+            selectedEntityEvidenceDetails = []
             selectedEntityRelationships = []
             searchQuery = ""
             applyFilters()
@@ -184,6 +187,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedEntity = nil
             selectedRelationship = nil
             evidenceDetails = []
+            selectedEntityEvidenceDetails = []
             selectedEntityRelationships = []
             searchQuery = result.title
             applyFilters()
@@ -197,6 +201,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedEntity = try database.entity(id: id)
             selectedRelationship = nil
             evidenceDetails = []
+            selectedEntityEvidenceDetails = try database.entityEvidenceDetails(entityID: id)
             selectedEntityRelationships = try database.relationshipSummaries(entityID: id)
             try reloadGraph()
             selectedSection = .graph
@@ -216,6 +221,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedRelationship = try database.relationship(id: id)
             selectedEntity = nil
             selectedEntityRelationships = []
+            selectedEntityEvidenceDetails = []
             evidenceDetails = try database.evidenceDetails(relationshipID: id)
             try reloadGraph()
             selectedSection = .graph
@@ -228,6 +234,7 @@ public final class AtlasAppModel: ObservableObject {
         selectedEntity = nil
         selectedRelationship = nil
         evidenceDetails = []
+        selectedEntityEvidenceDetails = []
         selectedEntityRelationships = []
         filters.selectedEntityID = nil
         applyFilters()
@@ -334,7 +341,8 @@ public final class AtlasAppModel: ObservableObject {
         publicEquityCandidates = try database.publicEquityCandidates(
             minimumConfidence: filters.minimumConfidence,
             minimumManualMarketCapUSD: bounds.minimum,
-            maximumManualMarketCapUSD: bounds.maximum
+            maximumManualMarketCapUSD: bounds.maximum,
+            requiresQualifiedSource: publicEquityRequiresQualifiedSource
         )
         duplicateCandidates = try database.duplicateEntityCandidates()
     }

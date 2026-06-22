@@ -4,11 +4,12 @@ import SwiftUI
 import Utilities
 
 struct EvidenceListView: View {
+    var title = "Evidence"
     var details: [EvidenceDetail]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Evidence")
+            Text(title)
                 .font(.headline)
             if details.isEmpty {
                 Label("No source rows attached", systemImage: "exclamationmark.triangle")

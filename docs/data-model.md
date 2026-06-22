@@ -31,7 +31,7 @@ Direct relationships and inferred relationships are separate. Inferred edges sho
 
 ## Evidence
 
-Every non-demo relationship must have at least one evidence row. Evidence rows link a relationship to a source and can include a short quote, page number, section title, evidence type, and confidence delta.
+Every non-demo relationship must have at least one evidence row. Evidence rows link a relationship to a source and can include a short quote, page number, section title, evidence type, and confidence delta. Company profiles roll evidence up across nearby relationships and sort it by source trust, relationship confidence, and recency.
 
 Demo rows may omit evidence only when they are explicitly scoped as `demo` and visually treated as unsupported.
 

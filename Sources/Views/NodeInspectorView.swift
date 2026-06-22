@@ -13,6 +13,8 @@ struct NodeInspectorView: View {
             VStack(alignment: .leading, spacing: 16) {
                 CompanyProfileView(entity: entity, relationships: model.selectedEntityRelationships)
 
+                EvidenceListView(title: "Evidence Sorted by Strength", details: model.selectedEntityEvidenceDetails)
+
                 if !model.selectedEntityRelationships.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Evidence-Backed Relationships")

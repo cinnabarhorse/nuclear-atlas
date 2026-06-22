@@ -71,13 +71,22 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
     public var relationshipCount: Int
     public var evidenceCount: Int
     public var bestSourceTrust: Int
+    public var qualifiedSourceCount: Int
     public var componentNames: [String]
 
-    public init(entity: Entity, relationshipCount: Int, evidenceCount: Int, bestSourceTrust: Int, componentNames: [String]) {
+    public init(
+        entity: Entity,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        bestSourceTrust: Int,
+        qualifiedSourceCount: Int,
+        componentNames: [String]
+    ) {
         self.entity = entity
         self.relationshipCount = relationshipCount
         self.evidenceCount = evidenceCount
         self.bestSourceTrust = bestSourceTrust
+        self.qualifiedSourceCount = qualifiedSourceCount
         self.componentNames = componentNames
     }
 }
@@ -363,6 +372,26 @@ public final class AtlasDatabase: @unchecked Sendable {
         }
     }
 
+    public func entityEvidenceDetails(entityID: String, limit: Int = 12) throws -> [EvidenceDetail] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT e.*, s.id AS source_id_alias, s.title, s.source_type, s.publisher, s.author,
+                       s.publication_date, s.access_date, s.url, s.accession_number, s.license_note,
+                       s.archive_path, s.trust_level
+                FROM relationships r
+                JOIN evidence e ON e.relationship_id = r.id
+                JOIN sources s ON s.id = e.source_id
+                WHERE r.subject_entity_id = ? OR r.object_entity_id = ?
+                ORDER BY s.trust_level DESC, r.confidence_score DESC,
+                         COALESCE(s.publication_date, s.access_date) DESC, e.created_at DESC
+                LIMIT ?
+                """, arguments: [entityID, entityID, limit])
+            return rows.map { row in
+                EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
+            }
+        }
+    }
+
     public func relationshipSummaries(entityID: String) throws -> [RelationshipSummary] {
         try dbQueue.read { db in
             let entityRows = try Row.fetchAll(db, sql: "SELECT * FROM entities")
@@ -417,7 +446,8 @@ public final class AtlasDatabase: @unchecked Sendable {
     public func publicEquityCandidates(
         minimumConfidence: Int = 50,
         minimumManualMarketCapUSD: Int? = nil,
-        maximumManualMarketCapUSD: Int? = nil
+        maximumManualMarketCapUSD: Int? = nil,
+        requiresQualifiedSource: Bool = false
     ) throws -> [PublicEquityCandidate] {
         try dbQueue.read { db in
             let rows = try Row.fetchAll(db, sql: """
@@ -425,6 +455,11 @@ public final class AtlasDatabase: @unchecked Sendable {
                        COUNT(DISTINCT r.id) AS relationship_count,
                        COUNT(DISTINCT ev.id) AS evidence_count,
                        COALESCE(MAX(s.trust_level), 0) AS best_source_trust,
+                       SUM(CASE
+                           WHEN s.source_type IN ('regulator', 'standards_body', 'filing')
+                             OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
+                           THEN 1 ELSE 0
+                       END) AS qualified_source_count,
                        GROUP_CONCAT(DISTINCT c.name) AS component_names
                 FROM entities e
                 JOIN relationships r ON r.subject_entity_id = e.id OR r.object_entity_id = e.id
@@ -435,7 +470,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                   AND (? IS NULL OR e.manual_market_cap_usd >= ?)
                   AND (? IS NULL OR e.manual_market_cap_usd <= ?)
                 GROUP BY e.id
-                HAVING evidence_count > 0
+                HAVING evidence_count > 0 AND (? = 0 OR qualified_source_count > 0)
                 ORDER BY COALESCE(e.bottleneck_score, 0) DESC,
                          COALESCE(e.evidence_strength, 0) DESC,
                          best_source_trust DESC,
@@ -443,7 +478,8 @@ public final class AtlasDatabase: @unchecked Sendable {
                 """, arguments: [
                     minimumConfidence,
                     minimumManualMarketCapUSD, minimumManualMarketCapUSD,
-                    maximumManualMarketCapUSD, maximumManualMarketCapUSD
+                    maximumManualMarketCapUSD, maximumManualMarketCapUSD,
+                    requiresQualifiedSource ? 1 : 0
                 ])
 
             return rows.map { row in
@@ -454,6 +490,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                     relationshipCount: row["relationship_count"],
                     evidenceCount: row["evidence_count"],
                     bestSourceTrust: row["best_source_trust"],
+                    qualifiedSourceCount: row["qualified_source_count"],
                     componentNames: components
                 )
             }

@@ -14,7 +14,7 @@
 ## Architecture
 
 - `Sources/CoreModels`: plain Swift value models and enums for entities, relationships, evidence, sources, imports, confidence tiers, and watchlist data.
-- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo seeding, FTS5 search, graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, public equity candidates with optional manual market-cap bounds, and exports.
+- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo seeding, FTS5 search, graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, public equity candidates with optional manual market-cap and qualified-source filters, and exports.
 - `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout, BFS pathfinder for entity-to-entity and entity-to-component graph targets, and centrality scoring.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
 - `Sources/DataSources`: NRC, SEC EDGAR, ASME, and ANS adapter stubs with no automated scraping.

@@ -74,6 +74,11 @@ private struct PublicEquityResearchSection: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 92)
                     .onSubmit(model.applyPublicEquityFilters)
+                Toggle("Reg/cert/filing", isOn: $model.publicEquityRequiresQualifiedSource)
+                    .toggleStyle(.checkbox)
+                    .onChange(of: model.publicEquityRequiresQualifiedSource) {
+                        model.applyPublicEquityFilters()
+                    }
                 Button {
                     model.applyPublicEquityFilters()
                 } label: {
@@ -118,6 +123,9 @@ private struct PublicEquityResearchSection: View {
                                     Label("\(candidate.relationshipCount) links", systemImage: "point.3.connected.trianglepath.dotted")
                                     Label("\(candidate.evidenceCount) evidence", systemImage: "doc.text.magnifyingglass")
                                     Label("Trust \(candidate.bestSourceTrust)", systemImage: "checkmark.seal")
+                                    if candidate.qualifiedSourceCount > 0 {
+                                        Label("\(candidate.qualifiedSourceCount) qualified", systemImage: "building.columns")
+                                    }
                                 }
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)

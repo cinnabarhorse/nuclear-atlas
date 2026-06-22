@@ -1,4 +1,5 @@
 import CoreModels
+import Foundation
 import GraphStore
 import Views
 import XCTest
@@ -51,5 +52,36 @@ final class AtlasAppModelTests: XCTestCase {
         let context = try XCTUnwrap(model.watchlistContext["company:atlas-forge-works"])
         XCTAssertTrue(context.keyComponents.contains { $0.contains("Large forgings") })
         XCTAssertFalse(context.recentEvidence.isEmpty)
+
+        model.publicEquityRequiresQualifiedSource = true
+        model.applyPublicEquityFilters()
+        XCTAssertTrue(model.publicEquityCandidates.isEmpty)
+    }
+
+    func testCompanySelectionLoadsEvidenceSortedByStrength() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+        let draft = ClaimDraft(
+            id: "draft:model-nrc-qualified-source",
+            subjectName: "Atlas Forge Works",
+            subjectEntityID: "company:atlas-forge-works",
+            predicate: .suppliesComponent,
+            componentName: "Large forgings",
+            componentID: "component:large-forgings",
+            sourceTitle: "NRC model evidence",
+            sourceURL: URL(string: "https://example.invalid/model-nrc"),
+            publisher: "NRC",
+            evidenceType: .regulatoryInspection,
+            quote: "Synthetic model evidence row.",
+            confidenceScore: 72,
+            status: .accepted
+        )
+        XCTAssertEqual(try database.importAcceptedClaims([draft]), 1)
+
+        let model = AtlasAppModel(database: database)
+        model.start()
+        model.selectNode(id: "company:atlas-forge-works")
+
+        XCTAssertEqual(model.selectedEntityEvidenceDetails.first?.source.title, "NRC model evidence")
     }
 }

@@ -173,6 +173,32 @@ final class GraphStoreTests: XCTestCase {
 
         let recentEvidence = try database.recentEvidence(entityID: "company:atlas-forge-works", limit: 2)
         XCTAssertTrue(recentEvidence.contains { $0.source.id == "source:demo:synthetic-not-public-fact" })
+
+        XCTAssertTrue(try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true).isEmpty)
+
+        let nrcDraft = ClaimDraft(
+            id: "draft:nrc-qualified-source",
+            subjectName: "Atlas Forge Works",
+            subjectEntityID: "company:atlas-forge-works",
+            predicate: .suppliesComponent,
+            componentName: "Large forgings",
+            componentID: "component:large-forgings",
+            sourceTitle: "NRC supplier QA inspection",
+            sourceURL: URL(string: "https://example.invalid/nrc-qualified-source"),
+            publisher: "NRC",
+            evidenceType: .regulatoryInspection,
+            quote: "Synthetic regulator row for source-quality filtering.",
+            confidenceScore: 72,
+            status: .accepted
+        )
+        XCTAssertEqual(try database.importAcceptedClaims([nrcDraft]), 1)
+
+        let qualifiedCandidates = try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true)
+        let qualifiedAtlas = try XCTUnwrap(qualifiedCandidates.first { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertGreaterThanOrEqual(qualifiedAtlas.qualifiedSourceCount, 1)
+
+        let evidence = try database.entityEvidenceDetails(entityID: "company:atlas-forge-works")
+        XCTAssertEqual(evidence.first?.source.title, "NRC supplier QA inspection")
     }
 
     func testGraphFiltersByCountryAndConfidenceTier() throws {

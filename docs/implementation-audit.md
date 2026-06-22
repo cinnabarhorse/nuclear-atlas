@@ -12,20 +12,20 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
 - Edge inspector with confidence and evidence trail.
-- Company profile with investor fields, component exposure, certifications, partners, projects, and source-backed relationship summaries.
+- Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
 - Component taxonomy view.
 - Watchlist notes, tags, open questions, persistence, and Markdown research-card export.
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
 - Relationship pathfinder with alternative BFS paths from entity starts to entity, component, or certification targets.
-- Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, and optional manually entered market-cap range.
+- Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, optional manually entered market-cap range, and regulator/certification/filing support.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, data policy validation, import atomicity, evidence-backed exports, public equity candidates, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 

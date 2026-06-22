@@ -13,8 +13,8 @@ The app is built for research workflows, not stock recommendations. It helps use
 - CSV and JSON claim import with an editable human review queue.
 - Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
-- Node inspector, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
-- Optional manually entered market-cap metadata and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
+- Node inspector with company evidence sorted by source strength, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
+- Optional manually entered market-cap metadata, qualified-source filtering, and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Deterministic confidence scoring.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
