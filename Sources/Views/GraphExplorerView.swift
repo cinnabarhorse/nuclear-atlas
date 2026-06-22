@@ -67,18 +67,46 @@ struct GraphExplorerView: View {
 
     private var pathfinder: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Picker("From", selection: $model.pathStartID) {
-                    ForEach(model.allEntities) { entity in
-                        Text(entity.canonicalName).tag(entity.id)
+            HStack(alignment: .bottom, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField("From", text: $model.pathStartQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            model.updatePathStartQuerySelection()
+                        }
+                        .onChange(of: model.pathStartQuery) {
+                            model.updatePathStartQuerySelection()
+                        }
+                    Picker("From", selection: $model.pathStartID) {
+                        ForEach(model.filteredPathStartOptions) { entity in
+                            Text(entity.canonicalName).tag(entity.id)
+                        }
                     }
+                    .labelsHidden()
                 }
-                Picker("To", selection: $model.pathEndID) {
-                    ForEach(model.pathTargetOptions) { option in
-                        Text("\(option.label) (\(option.kind.displayName))").tag(option.id)
+                .frame(minWidth: 160, idealWidth: 210, maxWidth: 260)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField("To", text: $model.pathEndQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            model.updatePathEndQuerySelection()
+                        }
+                        .onChange(of: model.pathEndQuery) {
+                            model.updatePathEndQuerySelection()
+                        }
+                    Picker("To", selection: $model.pathEndID) {
+                        ForEach(model.filteredPathTargetOptions) { option in
+                            Text("\(option.label) (\(option.kind.displayName))").tag(option.id)
+                        }
                     }
+                    .labelsHidden()
                 }
+                .frame(minWidth: 160, idealWidth: 230, maxWidth: 280)
+
                 Button {
+                    model.updatePathStartQuerySelection()
+                    model.updatePathEndQuerySelection()
                     model.findPath()
                 } label: {
                     Label("Find", systemImage: "point.topleft.down.curvedto.point.bottomright.up")

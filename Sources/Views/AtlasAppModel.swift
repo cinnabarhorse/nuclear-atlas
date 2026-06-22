@@ -103,6 +103,8 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var publicEquityMinimumMarketCapMillions = ""
     @Published public var publicEquityMaximumMarketCapMillions = ""
     @Published public var publicEquityRequiresQualifiedSource = false
+    @Published public var pathStartQuery = ""
+    @Published public var pathEndQuery = ""
     @Published public var pathStartID = ""
     @Published public var pathEndID = ""
     @Published public private(set) var pathTargetOptions: [PathEndpointOption] = []
@@ -115,6 +117,14 @@ public final class AtlasAppModel: ObservableObject {
 
     public init(database: AtlasDatabase) {
         self.database = database
+    }
+
+    public var filteredPathStartOptions: [Entity] {
+        Self.filteredEntities(allEntities, query: pathStartQuery)
+    }
+
+    public var filteredPathTargetOptions: [PathEndpointOption] {
+        Self.filteredEndpointOptions(pathTargetOptions, query: pathEndQuery)
     }
 
     public func start() {
@@ -389,6 +399,18 @@ public final class AtlasAppModel: ObservableObject {
         }
     }
 
+    public func updatePathStartQuerySelection() {
+        let options = filteredPathStartOptions
+        guard !options.isEmpty, !options.contains(where: { $0.id == pathStartID }) else { return }
+        pathStartID = options[0].id
+    }
+
+    public func updatePathEndQuerySelection() {
+        let options = filteredPathTargetOptions
+        guard !options.isEmpty, !options.contains(where: { $0.id == pathEndID }) else { return }
+        pathEndID = options[0].id
+    }
+
     public func findPath() {
         guard !pathStartID.isEmpty, !pathEndID.isEmpty else { return }
         do {
@@ -524,6 +546,39 @@ public final class AtlasAppModel: ObservableObject {
             PathEndpointOption(id: certification.id, label: certification.name, kind: .certification)
         }
         return entityOptions + componentOptions + certificationOptions
+    }
+
+    private static func filteredEntities(_ entities: [Entity], query: String) -> [Entity] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else { return entities }
+        return entities.filter { entity in
+            matchesPathQuery(normalizedQuery, values: [
+                entity.canonicalName,
+                entity.id,
+                entity.entityType.displayName,
+                entity.ticker ?? "",
+                entity.exchange ?? "",
+                entity.countryCode ?? ""
+            ])
+        }
+    }
+
+    private static func filteredEndpointOptions(_ options: [PathEndpointOption], query: String) -> [PathEndpointOption] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else { return options }
+        return options.filter { option in
+            matchesPathQuery(normalizedQuery, values: [
+                option.label,
+                option.id,
+                option.kind.displayName
+            ])
+        }
+    }
+
+    private static func matchesPathQuery(_ query: String, values: [String]) -> Bool {
+        values.contains { value in
+            value.lowercased().contains(query)
+        }
     }
 
     private static func researchCardMarkdown(

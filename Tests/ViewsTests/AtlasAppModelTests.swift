@@ -57,6 +57,27 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(path.minimumConfidence, 90)
     }
 
+    func testPathfinderEndpointSearchSelectsMatchingOptions() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        model.pathStartQuery = "doosan"
+        model.updatePathStartQuerySelection()
+        XCTAssertEqual(model.filteredPathStartOptions.map(\.id), ["company:doosan-enerbility"])
+        XCTAssertEqual(model.pathStartID, "company:doosan-enerbility")
+
+        model.pathEndQuery = "AP1000"
+        model.updatePathEndQuerySelection()
+        XCTAssertEqual(model.filteredPathTargetOptions.map(\.id), ["reactor_design:ap1000"])
+        XCTAssertEqual(model.pathEndID, "reactor_design:ap1000")
+
+        model.findPath()
+        let path = try XCTUnwrap(model.pathResults.first)
+        XCTAssertEqual(path.nodeIDs.first, "company:doosan-enerbility")
+        XCTAssertEqual(path.nodeIDs.last, "reactor_design:ap1000")
+    }
+
     func testPathfinderCanTraceAdvancedProjectDesigns() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)
