@@ -178,13 +178,15 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(model.coverageStats.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
-        XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 130)
+        XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 145)
         XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
         XCTAssertFalse(model.componentBottlenecks.isEmpty)
         XCTAssertFalse(model.countryExposures.isEmpty)
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:deep-fission" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:asp-isotopes-inc" })
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:korea-electric-power-corp" })
 
         model.publicEquityMinimumMarketCapMillions = "2,000"
         model.applyPublicEquityFilters()
