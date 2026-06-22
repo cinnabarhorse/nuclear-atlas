@@ -51,6 +51,9 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var selectedEntity: Entity?
     @Published public private(set) var selectedRelationship: Relationship?
     @Published public private(set) var evidenceDetails: [EvidenceDetail] = []
+    @Published public private(set) var selectedEntityRelationships: [RelationshipSummary] = []
+    @Published public private(set) var publicEquityCandidates: [PublicEquityCandidate] = []
+    @Published public private(set) var duplicateCandidates: [EntityMergeCandidate] = []
     @Published public var reviewQueue = ImportReviewQueue()
     @Published public var filters = GraphFilters()
     @Published public var searchQuery = ""
@@ -73,6 +76,7 @@ public final class AtlasAppModel: ObservableObject {
             try refreshStaticData()
             try reloadGraph()
             try refreshWatchlist()
+            try refreshResearchViews()
             statusMessage = "Loaded demo graph"
         } catch {
             report(error)
@@ -114,6 +118,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedEntity = try database.entity(id: id)
             selectedRelationship = nil
             evidenceDetails = []
+            selectedEntityRelationships = try database.relationshipSummaries(entityID: id)
             try reloadGraph()
             selectedSection = .graph
         } catch {
@@ -131,6 +136,7 @@ public final class AtlasAppModel: ObservableObject {
         do {
             selectedRelationship = try database.relationship(id: id)
             selectedEntity = nil
+            selectedEntityRelationships = []
             evidenceDetails = try database.evidenceDetails(relationshipID: id)
             try reloadGraph()
             selectedSection = .graph
@@ -143,6 +149,7 @@ public final class AtlasAppModel: ObservableObject {
         selectedEntity = nil
         selectedRelationship = nil
         evidenceDetails = []
+        selectedEntityRelationships = []
         filters.selectedEntityID = nil
         applyFilters()
     }
@@ -205,15 +212,19 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func acceptAllDrafts() {
+        reviewQueue.drafts = reviewQueue.drafts.map(validate)
         reviewQueue.acceptAllValid()
     }
 
     public func commitAcceptedDrafts() {
         do {
-            let count = try database.importAcceptedClaims(reviewQueue.acceptedDrafts)
+            reviewQueue.drafts = reviewQueue.drafts.map(validate)
+            let accepted = reviewQueue.acceptedDrafts.filter { $0.validationErrors.isEmpty }
+            let count = try database.importAcceptedClaims(accepted)
             reviewQueue = ImportReviewQueue()
             try refreshStaticData()
             try reloadGraph()
+            try refreshResearchViews()
             statusMessage = "Committed \(count) accepted claims"
         } catch {
             report(error)
@@ -224,11 +235,34 @@ public final class AtlasAppModel: ObservableObject {
         watchlist = try database.watchlist()
     }
 
+    public func refreshResearchViews() throws {
+        publicEquityCandidates = try database.publicEquityCandidates(minimumConfidence: filters.minimumConfidence)
+        duplicateCandidates = try database.duplicateEntityCandidates()
+    }
+
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {
         do {
             try database.addOrUpdateWatchlist(entityID: entityID, thesisNote: thesisNote, openQuestions: openQuestions, tags: tags)
             try refreshWatchlist()
+            try refreshResearchViews()
             statusMessage = "Saved watchlist note"
+        } catch {
+            report(error)
+        }
+    }
+
+    public func mergeDuplicate(primaryID: String, duplicateID: String) {
+        do {
+            try database.mergeEntities(primaryID: primaryID, duplicateID: duplicateID)
+            if selectedEntity?.id == duplicateID {
+                selectedEntity = try database.entity(id: primaryID)
+                selectedEntityRelationships = try database.relationshipSummaries(entityID: primaryID)
+            }
+            try refreshStaticData()
+            try reloadGraph()
+            try refreshWatchlist()
+            try refreshResearchViews()
+            statusMessage = "Merged duplicate entity"
         } catch {
             report(error)
         }
@@ -258,6 +292,25 @@ public final class AtlasAppModel: ObservableObject {
         }
     }
 
+    public func exportWatchlistResearchCards() {
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasWatchlistCards", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            exportedURLs = try watchlist.map { detail in
+                let relationships = try database.relationshipSummaries(entityID: detail.entity.id)
+                let url = directory.appendingPathComponent("\(Self.safeFilename(detail.entity.canonicalName)).md")
+                try Self.researchCardMarkdown(detail: detail, relationships: relationships)
+                    .write(to: url, atomically: true, encoding: .utf8)
+                return url
+            }
+            statusMessage = "Exported \(exportedURLs.count) research card(s)"
+        } catch {
+            report(error)
+        }
+    }
+
     public func clearError() {
         errorMessage = nil
     }
@@ -272,13 +325,14 @@ public final class AtlasAppModel: ObservableObject {
         return "\(subject) \(relationship.predicate.displayName) \(target)"
     }
 
-    private func validate(_ draft: ClaimDraft) -> ClaimDraft {
-        var copy = draft
+    public func validationErrors(for draft: ClaimDraft) -> [String] {
         var errors: [String] = []
         if draft.subjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             errors.append("Missing subject")
         }
-        if draft.objectName == nil, draft.componentName == nil, draft.certificationName == nil {
+        if draft.objectName == nil || draft.objectName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true,
+           draft.componentName == nil || draft.componentName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true,
+           draft.certificationName == nil || draft.certificationName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
             errors.append("Missing object, component, or certification")
         }
         if draft.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -287,13 +341,67 @@ public final class AtlasAppModel: ObservableObject {
         if draft.publisher.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             errors.append("Missing publisher")
         }
+        return errors
+    }
+
+    public func validate(_ draft: ClaimDraft) -> ClaimDraft {
+        var copy = draft
+        let errors = validationErrors(for: draft)
         copy.validationErrors = errors
-        copy.status = errors.isEmpty ? .pending : .error
+        if !errors.isEmpty {
+            copy.status = .error
+        } else if copy.status == .error {
+            copy.status = .pending
+        }
         return copy
     }
 
     private func report(_ error: Error) {
         errorMessage = error.localizedDescription
         statusMessage = "Error"
+    }
+
+    private static func safeFilename(_ value: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_ "))
+        let scalars = value.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+        return String(scalars).trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "-")
+    }
+
+    private static func researchCardMarkdown(detail: WatchlistDetail, relationships: [RelationshipSummary]) -> String {
+        let entity = detail.entity
+        let components = relationships
+            .filter { $0.targetKind == .component }
+            .map { "- \($0.targetLabel) (\($0.predicate.displayName), confidence \($0.confidenceScore), evidence rows \($0.evidenceCount))" }
+            .joined(separator: "\n")
+        let partners = relationships
+            .filter { [.company, .subsidiary, .facility, .reactorProject, .reactorDesign].contains($0.targetKind) }
+            .map { "- \($0.targetLabel) (\($0.predicate.displayName), confidence \($0.confidenceScore), evidence rows \($0.evidenceCount))" }
+            .joined(separator: "\n")
+
+        return """
+        # \(entity.canonicalName)
+
+        Public status: \(entity.publicStatus.displayName)
+        Ticker: \(entity.ticker ?? "None")
+        Exchange: \(entity.exchange ?? "None")
+        Country: \(entity.countryCode ?? "Unknown")
+
+        ## Why It Matters
+        \(detail.item.thesisNote.isEmpty ? entity.investabilityNote ?? "No thesis note yet." : detail.item.thesisNote)
+
+        ## Key Components
+        \(components.isEmpty ? "No component relationships in the current graph." : components)
+
+        ## Known Partners, Customers, and Projects
+        \(partners.isEmpty ? "No partner or project relationships in the current graph." : partners)
+
+        ## Open Questions
+        \(detail.item.openQuestions.isEmpty ? entity.openQuestions ?? "No open questions yet." : detail.item.openQuestions)
+
+        ## Tags
+        \(detail.item.userTags.isEmpty ? "None" : detail.item.userTags.joined(separator: ", "))
+
+        This card is a research aid, not an investment recommendation.
+        """
     }
 }

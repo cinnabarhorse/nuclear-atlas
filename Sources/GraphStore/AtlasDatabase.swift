@@ -28,6 +28,73 @@ public struct WatchlistDetail: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct RelationshipSummary: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var predicate: RelationshipPredicate
+    public var targetID: String
+    public var targetLabel: String
+    public var targetKind: EntityType
+    public var confidenceScore: Int
+    public var confidenceTier: ConfidenceTier
+    public var evidenceCount: Int
+    public var bestSourceTrust: Int
+    public var isOutgoing: Bool
+
+    public init(
+        id: String,
+        predicate: RelationshipPredicate,
+        targetID: String,
+        targetLabel: String,
+        targetKind: EntityType,
+        confidenceScore: Int,
+        confidenceTier: ConfidenceTier,
+        evidenceCount: Int,
+        bestSourceTrust: Int,
+        isOutgoing: Bool
+    ) {
+        self.id = id
+        self.predicate = predicate
+        self.targetID = targetID
+        self.targetLabel = targetLabel
+        self.targetKind = targetKind
+        self.confidenceScore = confidenceScore
+        self.confidenceTier = confidenceTier
+        self.evidenceCount = evidenceCount
+        self.bestSourceTrust = bestSourceTrust
+        self.isOutgoing = isOutgoing
+    }
+}
+
+public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
+    public var id: String { entity.id }
+    public var entity: Entity
+    public var relationshipCount: Int
+    public var evidenceCount: Int
+    public var bestSourceTrust: Int
+    public var componentNames: [String]
+
+    public init(entity: Entity, relationshipCount: Int, evidenceCount: Int, bestSourceTrust: Int, componentNames: [String]) {
+        self.entity = entity
+        self.relationshipCount = relationshipCount
+        self.evidenceCount = evidenceCount
+        self.bestSourceTrust = bestSourceTrust
+        self.componentNames = componentNames
+    }
+}
+
+public struct EntityMergeCandidate: Identifiable, Hashable, Sendable {
+    public var id: String { "\(primary.id)|\(duplicate.id)" }
+    public var primary: Entity
+    public var duplicate: Entity
+    public var reason: String
+
+    public init(primary: Entity, duplicate: Entity, reason: String) {
+        self.primary = primary
+        self.duplicate = duplicate
+        self.reason = reason
+    }
+}
+
 public enum StoreValidationError: Error, LocalizedError, Equatable {
     case relationshipMissingEvidence(String)
     case sourceMissingRequiredField(String)
@@ -143,6 +210,128 @@ public final class AtlasDatabase: @unchecked Sendable {
             return rows.map { row in
                 EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
             }
+        }
+    }
+
+    public func relationshipSummaries(entityID: String) throws -> [RelationshipSummary] {
+        try dbQueue.read { db in
+            let entityRows = try Row.fetchAll(db, sql: "SELECT * FROM entities")
+            let componentRows = try Row.fetchAll(db, sql: "SELECT * FROM components")
+            let certificationRows = try Row.fetchAll(db, sql: "SELECT * FROM certifications")
+            let entities = Dictionary(uniqueKeysWithValues: entityRows.map { row -> (String, Entity) in
+                let entity = Self.entity(from: row)
+                return (entity.id, entity)
+            })
+            let components = Dictionary(uniqueKeysWithValues: componentRows.map { row -> (String, Component) in
+                let component = Self.component(from: row)
+                return (component.id, component)
+            })
+            let certifications = Dictionary(uniqueKeysWithValues: certificationRows.map { row -> (String, Certification) in
+                let certification = Self.certification(from: row)
+                return (certification.id, certification)
+            })
+
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT r.*, COUNT(e.id) AS evidence_count, COALESCE(MAX(s.trust_level), 0) AS best_source_trust
+                FROM relationships r
+                LEFT JOIN evidence e ON e.relationship_id = r.id
+                LEFT JOIN sources s ON s.id = e.source_id
+                WHERE r.subject_entity_id = ? OR r.object_entity_id = ?
+                GROUP BY r.id
+                ORDER BY r.confidence_score DESC, best_source_trust DESC
+                """, arguments: [entityID, entityID])
+
+            return rows.compactMap { row in
+                let relationship = Self.relationship(from: row)
+                let outgoing = relationship.subjectEntityID == entityID
+                let target = outgoing
+                    ? Self.targetSummary(relationship: relationship, entities: entities, components: components, certifications: certifications)
+                    : entities[relationship.subjectEntityID].map { ($0.id, $0.canonicalName, $0.entityType) }
+                guard let target else { return nil }
+                return RelationshipSummary(
+                    id: relationship.id,
+                    predicate: relationship.predicate,
+                    targetID: target.0,
+                    targetLabel: target.1,
+                    targetKind: target.2,
+                    confidenceScore: relationship.confidenceScore,
+                    confidenceTier: relationship.confidenceTier,
+                    evidenceCount: row["evidence_count"],
+                    bestSourceTrust: row["best_source_trust"],
+                    isOutgoing: outgoing
+                )
+            }
+        }
+    }
+
+    public func publicEquityCandidates(minimumConfidence: Int = 50) throws -> [PublicEquityCandidate] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT e.*,
+                       COUNT(DISTINCT r.id) AS relationship_count,
+                       COUNT(DISTINCT ev.id) AS evidence_count,
+                       COALESCE(MAX(s.trust_level), 0) AS best_source_trust,
+                       GROUP_CONCAT(DISTINCT c.name) AS component_names
+                FROM entities e
+                JOIN relationships r ON r.subject_entity_id = e.id OR r.object_entity_id = e.id
+                LEFT JOIN components c ON c.id = r.object_component_id
+                LEFT JOIN evidence ev ON ev.relationship_id = r.id
+                LEFT JOIN sources s ON s.id = ev.source_id
+                WHERE e.public_status = 'public' AND r.confidence_score >= ?
+                GROUP BY e.id
+                HAVING evidence_count > 0
+                ORDER BY COALESCE(e.bottleneck_score, 0) DESC,
+                         COALESCE(e.evidence_strength, 0) DESC,
+                         best_source_trust DESC,
+                         relationship_count DESC
+                """, arguments: [minimumConfidence])
+
+            return rows.map { row in
+                let components = (row["component_names"] as String?)
+                    .map { $0.split(separator: ",").map { String($0) }.sorted() } ?? []
+                return PublicEquityCandidate(
+                    entity: Self.entity(from: row),
+                    relationshipCount: row["relationship_count"],
+                    evidenceCount: row["evidence_count"],
+                    bestSourceTrust: row["best_source_trust"],
+                    componentNames: components
+                )
+            }
+        }
+    }
+
+    public func duplicateEntityCandidates() throws -> [EntityMergeCandidate] {
+        let all = try entities()
+        var candidates: [EntityMergeCandidate] = []
+        for i in all.indices {
+            for j in all.indices where j > i {
+                let left = all[i]
+                let right = all[j]
+                guard left.entityType == right.entityType || left.entityType == .company || right.entityType == .company else {
+                    continue
+                }
+                let leftKey = Self.duplicateKey(left.canonicalName)
+                let rightKey = Self.duplicateKey(right.canonicalName)
+                if leftKey == rightKey {
+                    candidates.append(EntityMergeCandidate(primary: left, duplicate: right, reason: "same normalized name"))
+                } else if leftKey.count > 6, rightKey.count > 6, (leftKey.contains(rightKey) || rightKey.contains(leftKey)) {
+                    candidates.append(EntityMergeCandidate(primary: left, duplicate: right, reason: "similar normalized name"))
+                }
+            }
+        }
+        return candidates
+    }
+
+    public func mergeEntities(primaryID: String, duplicateID: String) throws {
+        guard primaryID != duplicateID else { return }
+        try dbQueue.write { db in
+            try db.execute(sql: "UPDATE relationships SET subject_entity_id = ? WHERE subject_entity_id = ?", arguments: [primaryID, duplicateID])
+            try db.execute(sql: "UPDATE relationships SET object_entity_id = ? WHERE object_entity_id = ?", arguments: [primaryID, duplicateID])
+            try db.execute(sql: "UPDATE entity_aliases SET entity_id = ? WHERE entity_id = ?", arguments: [primaryID, duplicateID])
+            try db.execute(sql: "UPDATE watchlist_items SET entity_id = ? WHERE entity_id = ?", arguments: [primaryID, duplicateID])
+            try db.execute(sql: "UPDATE entities SET parent_entity_id = ? WHERE parent_entity_id = ?", arguments: [primaryID, duplicateID])
+            try db.execute(sql: "DELETE FROM entities WHERE id = ?", arguments: [duplicateID])
+            try Self.rebuildSearchIndex(db)
         }
     }
 
@@ -737,6 +926,34 @@ private extension AtlasDatabase {
             return GraphNode(id: id, label: text, type: .unknown, publicStatus: .unknown)
         }
         return nil
+    }
+
+    static func targetSummary(
+        relationship: Relationship,
+        entities: [String: Entity],
+        components: [String: Component],
+        certifications: [String: Certification]
+    ) -> (String, String, EntityType)? {
+        if let id = relationship.objectEntityID, let entity = entities[id] {
+            return (entity.id, entity.canonicalName, entity.entityType)
+        }
+        if let id = relationship.objectComponentID, let component = components[id] {
+            return (component.id, component.name, .component)
+        }
+        if let id = relationship.objectCertificationID, let certification = certifications[id] {
+            return (certification.id, certification.name, .certification)
+        }
+        if let text = relationship.objectText, !text.isEmpty {
+            return ("text:\(Slug.stableHex(text))", text, .unknown)
+        }
+        return nil
+    }
+
+    static func duplicateKey(_ name: String) -> String {
+        var words = Slug.make(name).split(separator: "-").map(String.init)
+        let suffixes: Set<String> = ["inc", "llc", "ltd", "limited", "corp", "corporation", "company", "co", "gmbh", "sa", "ag", "plc", "holdings", "group"]
+        words.removeAll { suffixes.contains($0) }
+        return words.joined(separator: "-")
     }
 
     static func passesEntityFilters(_ subject: Entity, target: GraphNode, filters: GraphFilters) -> Bool {

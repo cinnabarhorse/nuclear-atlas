@@ -10,9 +10,10 @@ The app is built for research workflows, not stock recommendations. It helps use
 - SwiftUI Canvas graph with pan, zoom, search, selection, confidence filters, inferred-link filter, and relationship-type filters.
 - Local SQLite persistence through GRDB.swift.
 - Deterministic migrations for entities, aliases, components, certifications, sources, relationships, evidence, watchlist items, and FTS5 search.
-- CSV and JSON claim import with a human review queue.
+- CSV and JSON claim import with an editable human review queue.
 - Accepted import writes in a single SQLite transaction.
-- Node inspector, edge inspector, source evidence panel, component taxonomy, watchlist notes, and settings/export view.
+- Duplicate entity candidate detection and merge from the import review screen.
+- Node inspector, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and settings/export view.
 - Deterministic confidence scoring.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, watchlist persistence, and export.
@@ -81,5 +82,5 @@ Sources/Views            SwiftUI screens and graph canvas
 Sources/Utilities        deterministic IDs, URL normalization, CSV parsing, date parsing
 Tests                    unit and integration tests
 data                     demo package, schemas, dictionaries
-docs                     data model, source policy, scoring, contribution guide
+docs                     product spec, technical spec, data model, source policy, scoring, audit, contribution guide
 ```

@@ -1,0 +1,62 @@
+# Nuclear Supply Atlas Technical Spec
+
+## Stack
+
+- UI: SwiftUI for macOS 14.
+- Graph rendering: SwiftUI `Canvas` plus a deterministic local layout engine.
+- Persistence: SQLite through GRDB.swift.
+- Imports: CSV and JSON in v0.1, YAML deferred.
+- Packaging: Swift Package Manager. Xcode can open `Package.swift`; a checked-in `.xcodeproj` remains a follow-up artifact.
+- Tests: XCTest.
+- Export: JSON and CSV in v0.1, GraphML deferred.
+- Networking: no automatic background crawling in v0.1. Source adapters expose interfaces for future explicit fetchers.
+
+## Architecture
+
+- `Sources/CoreModels`: plain Swift value models and enums for entities, relationships, evidence, sources, imports, confidence tiers, and watchlist data.
+- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo seeding, FTS5 search, graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, public equity candidates, and exports.
+- `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout, BFS pathfinder, and centrality scoring.
+- `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
+- `Sources/DataSources`: NRC, SEC EDGAR, ASME, and ANS adapter stubs with no automated scraping.
+- `Sources/Scoring`: confidence scoring, source quality labels, and bottleneck scoring.
+- `Sources/Views`: three-column SwiftUI app shell, graph explorer, inspectors, evidence trail, import review, component taxonomy, watchlist, settings, and dashboard.
+
+## Database
+
+The store uses deterministic text IDs and migrations for:
+
+- `entities`
+- `entity_aliases`
+- `components`
+- `certifications`
+- `sources`
+- `relationships`
+- `evidence`
+- `watchlist_items`
+- `entity_search` via SQLite FTS5
+
+Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data.
+
+## Import Flow
+
+1. Read CSV or JSON.
+2. Parse rows into `ClaimDraft` values.
+3. Validate required subject, target, source title, and publisher fields.
+4. Show editable drafts in `ImportReviewView`.
+5. Accept or reject drafts after human review.
+6. Write accepted claims in one SQLite transaction.
+7. Rebuild FTS search.
+8. Refresh graph, research lists, and duplicate candidates.
+
+## Verification
+
+Primary verification commands:
+
+```sh
+swift build
+swift test
+sh scripts/build-app.sh
+```
+
+The bundled app should then launch from `Build/NuclearSupplyAtlas.app`.
+

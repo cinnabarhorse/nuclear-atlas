@@ -1,8 +1,10 @@
 import CoreModels
+import GraphStore
 import SwiftUI
 
 struct CompanyProfileView: View {
     var entity: Entity
+    var relationships: [RelationshipSummary] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,6 +44,58 @@ struct CompanyProfileView: View {
                 LabeledContent("Investor note") {
                     Text(investabilityNote)
                 }
+            }
+
+            if !components.isEmpty {
+                ProfileSection(title: "Components and Services", items: components)
+            }
+            if !certifications.isEmpty {
+                ProfileSection(title: "Certifications", items: certifications)
+            }
+            if !partners.isEmpty {
+                ProfileSection(title: "Known Partners and Customers", items: partners)
+            }
+            if !projects.isEmpty {
+                ProfileSection(title: "Mentioned Projects", items: projects)
+            }
+        }
+    }
+
+    private var components: [String] {
+        relationshipLabels(types: [.component], predicates: [.suppliesComponent, .listedCapability, .mentions])
+    }
+
+    private var certifications: [String] {
+        relationshipLabels(types: [.certification], predicates: [.certifiedFor])
+    }
+
+    private var partners: [String] {
+        relationshipLabels(types: [.company, .subsidiary, .facility], predicates: [.suppliesTo, .contractedBy, .owns, .operates, .inspectedBy])
+    }
+
+    private var projects: [String] {
+        relationshipLabels(types: [.reactorProject, .reactorDesign], predicates: [.participatesInProject, .usesReactorDesign, .likelyRelatedTo])
+    }
+
+    private func relationshipLabels(types: Set<EntityType>, predicates: Set<RelationshipPredicate>) -> [String] {
+        relationships
+            .filter { types.contains($0.targetKind) && predicates.contains($0.predicate) }
+            .map { "\($0.targetLabel) · \($0.predicate.displayName) · \($0.confidenceScore)" }
+    }
+}
+
+private struct ProfileSection: View {
+    var title: String
+    var items: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.headline)
+            ForEach(items, id: \.self) { item in
+                Label(item, systemImage: "smallcircle.filled.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }

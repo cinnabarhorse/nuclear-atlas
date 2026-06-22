@@ -1,3 +1,4 @@
+import GraphStore
 import SwiftUI
 
 struct HomeDashboardView: View {
@@ -36,6 +37,8 @@ struct HomeDashboardView: View {
                     }
                 }
 
+                PublicEquityResearchSection(model: model)
+
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Current Graph")
                         .font(.headline)
@@ -51,6 +54,62 @@ struct HomeDashboardView: View {
             .padding(24)
         }
         .navigationTitle("Nuclear Supply Atlas")
+    }
+}
+
+private struct PublicEquityResearchSection: View {
+    @ObservedObject var model: AtlasAppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Public Equities to Research")
+                .font(.headline)
+
+            if model.publicEquityCandidates.isEmpty {
+                Text("No public companies match the current confidence filter.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.publicEquityCandidates.prefix(8)) { candidate in
+                    Button {
+                        model.selectNode(id: candidate.entity.id)
+                    } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text(candidate.entity.canonicalName)
+                                        .font(.subheadline.bold())
+                                    if let ticker = candidate.entity.ticker {
+                                        Text([ticker, candidate.entity.exchange].compactMap(\.self).joined(separator: " · "))
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 3)
+                                            .background(.quaternary)
+                                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                                    }
+                                }
+                                if !candidate.componentNames.isEmpty {
+                                    Text(candidate.componentNames.prefix(4).joined(separator: ", "))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                HStack(spacing: 12) {
+                                    Label("\(candidate.relationshipCount) links", systemImage: "point.3.connected.trianglepath.dotted")
+                                    Label("\(candidate.evidenceCount) evidence", systemImage: "doc.text.magnifyingglass")
+                                    Label("Trust \(candidate.bestSourceTrust)", systemImage: "checkmark.seal")
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    Divider()
+                }
+            }
+        }
     }
 }
 

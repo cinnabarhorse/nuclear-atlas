@@ -45,6 +45,55 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
+    func testRelationshipSummariesAndPublicEquityCandidates() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let summaries = try database.relationshipSummaries(entityID: "company:atlas-forge-works")
+        XCTAssertTrue(summaries.contains { summary in
+            summary.targetID == "component:large-forgings"
+                && summary.predicate == .suppliesComponent
+                && summary.evidenceCount == 1
+        })
+
+        let candidates = try database.publicEquityCandidates(minimumConfidence: 50)
+        let atlas = try XCTUnwrap(candidates.first { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertEqual(atlas.entity.ticker, "AFW")
+        XCTAssertTrue(atlas.componentNames.contains("Large forgings"))
+        XCTAssertGreaterThanOrEqual(atlas.evidenceCount, 1)
+    }
+
+    func testDuplicateEntityCandidatesCanMergeImportedCompany() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let draft = ClaimDraft(
+            id: "draft:duplicate-forge",
+            subjectName: "Atlas Forge Works Inc",
+            predicate: .suppliesComponent,
+            componentName: "Large forgings",
+            sourceTitle: "Local duplicate test",
+            sourceURL: URL(string: "https://example.invalid/duplicate"),
+            publisher: "Contributor",
+            evidenceType: .industryDirectory,
+            quote: "Synthetic duplicate row.",
+            status: .accepted
+        )
+
+        XCTAssertEqual(try database.importAcceptedClaims([draft]), 1)
+        let candidate = try XCTUnwrap(try database.duplicateEntityCandidates().first { candidate in
+            candidate.primary.id == "company:atlas-forge-works"
+                && candidate.duplicate.id == "company:atlas-forge-works-inc"
+        })
+
+        try database.mergeEntities(primaryID: candidate.primary.id, duplicateID: candidate.duplicate.id)
+        XCTAssertNil(try database.entity(id: "company:atlas-forge-works-inc"))
+        XCTAssertTrue(try database.relationshipSummaries(entityID: "company:atlas-forge-works").contains { summary in
+            summary.predicate == .suppliesComponent && summary.targetID == "component:large-forgings"
+        })
+        XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
+    }
+
     func testWatchlistPersistsAndExportWritesFiles() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()

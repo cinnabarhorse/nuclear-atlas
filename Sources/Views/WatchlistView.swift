@@ -49,6 +49,11 @@ struct WatchlistView: View {
         .navigationTitle("Watchlist")
         .toolbar {
             Button {
+                model.exportWatchlistResearchCards()
+            } label: {
+                Label("Export cards", systemImage: "square.and.arrow.up")
+            }
+            Button {
                 try? model.refreshWatchlist()
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")

@@ -11,7 +11,33 @@ struct NodeInspectorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                CompanyProfileView(entity: entity)
+                CompanyProfileView(entity: entity, relationships: model.selectedEntityRelationships)
+
+                if !model.selectedEntityRelationships.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Evidence-Backed Relationships")
+                            .font(.headline)
+                        ForEach(model.selectedEntityRelationships) { summary in
+                            Button {
+                                model.selectEdge(id: summary.id)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(summary.targetLabel)
+                                            .font(.subheadline.bold())
+                                        Text("\(summary.isOutgoing ? "Outgoing" : "Incoming") · \(summary.predicate.displayName) · \(summary.evidenceCount) source rows")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    ConfidencePill(score: summary.confidenceScore, tier: summary.confidenceTier)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Watchlist Note")

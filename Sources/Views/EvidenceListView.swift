@@ -1,5 +1,7 @@
 import GraphStore
+import Scoring
 import SwiftUI
+import Utilities
 
 struct EvidenceListView: View {
     var details: [EvidenceDetail]
@@ -18,13 +20,22 @@ struct EvidenceListView: View {
                             Text(detail.source.title)
                                 .font(.subheadline.bold())
                             Spacer()
-                            Text("\(detail.source.trustLevel)")
+                            Text(SourceQuality.label(for: detail.source.trustLevel))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Text(detail.source.publisher)
+                        Text("\(detail.source.publisher) · \(detail.source.sourceType.rawValue.replacingOccurrences(of: "_", with: " ")) · trust \(detail.source.trustLevel)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            Text(detail.evidence.evidenceType.displayName)
+                            if let publicationDate = detail.source.publicationDate {
+                                Text(DateParsing.requiredString(publicationDate))
+                            }
+                            Text("Accessed \(DateParsing.requiredString(detail.source.accessDate))")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                         if let quote = detail.evidence.quote {
                             Text(quote)
                                 .font(.caption)

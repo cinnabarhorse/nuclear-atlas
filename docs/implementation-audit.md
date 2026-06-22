@@ -1,0 +1,51 @@
+# Implementation Audit
+
+This audit maps the product spec to the current v0.1 implementation. It is intentionally explicit so the project does not confuse a working MVP with the full roadmap.
+
+## Completed
+
+- Native macOS SwiftUI app shell with sidebar navigation and three-column graph/inspector layout.
+- Local SQLite graph store with GRDB migrations, FTS5 entity search, deterministic IDs, demo seeding, and evidence validation.
+- Core models for entities, relationships, evidence, sources, components, certifications, confidence tiers, import jobs, claim drafts, and graph snapshots.
+- Required relationship predicates and confidence tiers.
+- Deterministic confidence scoring engine with evidence type bases and documented modifiers.
+- Synthetic demo data under `data/demo`, clearly scoped as demo data.
+- Graph explorer with Canvas rendering, pan, zoom, search, filters, node selection, edge selection, confidence threshold, and inferred-link hiding by default.
+- Edge inspector with confidence and evidence trail.
+- Company profile with investor fields, component exposure, certifications, partners, projects, and source-backed relationship summaries.
+- Component taxonomy view.
+- Watchlist notes, tags, open questions, persistence, and Markdown research-card export.
+- CSV and JSON importers.
+- Editable import review queue with validation, accept, reject, and single-transaction write.
+- Duplicate entity candidate detection and merge tool.
+- Relationship pathfinder with alternative BFS paths.
+- Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
+- Selected graph export to JSON and CSV.
+- Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
+- Docs for data model, data sources, confidence scoring, contribution flow, product scope, and technical architecture.
+- XCTest coverage for utilities, parsing, confidence scoring, pathfinding, migrations, evidence validation, imports, exports, public equity candidates, and duplicate merges.
+
+## Deferred Beyond v0.1
+
+- Checked-in `NuclearSupplyAtlas.xcodeproj`. The app currently uses Swift Package Manager directly and can be opened in Xcode through `Package.swift`.
+- Automated public-source scraping and live fetchers.
+- Live stock prices, market caps, valuation metrics, recommendations, price targets, and rankings framed as investment calls.
+- Paid or private data integrations.
+- Real-time procurement monitoring.
+- LLM extraction pipeline.
+- Cloud sync, accounts, and analytics.
+- YAML and GraphML support.
+- Large-scale performance validation at the 50,000 node target.
+
+## Current Acceptance Evidence
+
+The implementation should be considered accepted only after these commands pass and the live app is checked:
+
+```sh
+swift build
+swift test
+sh scripts/build-app.sh
+```
+
+Runtime checks should confirm launch, demo graph rendering, search, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+
