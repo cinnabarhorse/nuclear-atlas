@@ -57,6 +57,26 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(path.minimumConfidence, 90)
     }
 
+    func testPathfinderLoadsSourceTrailForPathEdges() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        model.pathStartID = "company:doosan-enerbility"
+        model.pathEndID = "reactor_design:ap1000"
+        model.findPath()
+
+        let path = try XCTUnwrap(model.pathResults.first)
+        XCTAssertFalse(path.edgeIDs.isEmpty)
+        for edgeID in path.edgeIDs {
+            let summary = try XCTUnwrap(model.pathEvidenceSummaries[edgeID])
+            XCTAssertEqual(summary.relationship.id, edgeID)
+            XCTAssertFalse(summary.label.isEmpty)
+            XCTAssertFalse(summary.evidenceDetails.isEmpty)
+            XCTAssertFalse(summary.evidenceDetails.first?.source.title.isEmpty ?? true)
+        }
+    }
+
     func testPathfinderEndpointSearchSelectsMatchingOptions() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)

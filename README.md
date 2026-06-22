@@ -16,7 +16,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Node inspector with company evidence sorted by source strength, selected-company research-card export, edge inspector with selected-relationship evidence-card export, source-quality evidence panel, full company directory, dedicated public-issuer research list, component bottleneck lens, regional exposure lens, component taxonomy, watchlist notes, watchlist research-card export, and evidence-backed graph export.
 - Optional manually entered market-cap metadata, component-category filtering, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Combined bundled seed coverage currently loads 873 company entities, 134 market-linked company exposures, 2,457 component categories, 30,206 relationships, 30,205 evidence rows, and 1,081 source records before user imports.
-- Relationship pathfinder with searchable endpoint controls that builds a path-focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
+- Relationship pathfinder with searchable endpoint controls, edge confidence, and inline source citations/evidence notes; path searches build a focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the default graph canvas slice.
 - SEC public company ticker/exchange enrichment for 112 market rows: 73 direct issuer matches plus 39 review-needed public-parent exposure leads, modeled as source-backed metadata rather than live financial data.
@@ -24,7 +24,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, five certification nodes, and standards-body-backed `certified_for` evidence.
 - Reactor project/design seed for Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, and Kemmerer Unit 1/Natrium, enabling source-backed paths such as Doosan Enerbility to AP1000, Aecon to BWRX-300, and TerraPower to Natrium.
 - Synthetic demo dataset clearly marked as demo data.
-- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, selected research cards, relationship evidence cards, and export.
+- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding with source-trail loading, migrations, evidence validation, import atomicity, watchlist persistence, selected research cards, relationship evidence cards, and export.
 
 ## Build and run
 

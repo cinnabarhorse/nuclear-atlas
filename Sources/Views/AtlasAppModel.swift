@@ -59,6 +59,19 @@ public struct PathEndpointOption: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct PathEvidenceSummary: Identifiable, Hashable, Sendable {
+    public var id: String { relationship.id }
+    public var relationship: Relationship
+    public var label: String
+    public var evidenceDetails: [EvidenceDetail]
+
+    public init(relationship: Relationship, label: String, evidenceDetails: [EvidenceDetail]) {
+        self.relationship = relationship
+        self.label = label
+        self.evidenceDetails = evidenceDetails
+    }
+}
+
 public struct WatchlistResearchContext: Hashable, Sendable {
     public var keyComponents: [String]
     public var recentEvidence: [EvidenceDetail]
@@ -117,6 +130,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var pathEndID = ""
     @Published public private(set) var pathTargetOptions: [PathEndpointOption] = []
     @Published public private(set) var pathResults: [GraphPath] = []
+    @Published public private(set) var pathEvidenceSummaries: [String: PathEvidenceSummary] = [:]
     @Published public private(set) var statusMessage = "Ready"
     @Published public private(set) var errorMessage: String?
     @Published public private(set) var exportedURLs: [URL] = []
@@ -473,7 +487,11 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func findPath() {
-        guard !pathStartID.isEmpty, !pathEndID.isEmpty else { return }
+        guard !pathStartID.isEmpty, !pathEndID.isEmpty else {
+            pathResults = []
+            pathEvidenceSummaries = [:]
+            return
+        }
         do {
             let pathFilters = GraphFilters(
                 selectedEntityID: pathStartID,
@@ -495,6 +513,7 @@ public final class AtlasAppModel: ObservableObject {
                 allowedPredicates: filters.predicates,
                 maxLength: 6
             )
+            pathEvidenceSummaries = try loadPathEvidenceSummaries(for: pathResults)
             statusMessage = pathResults.isEmpty ? "No path found across local graph" : "Found \(pathResults.count) path(s) across local graph"
         } catch {
             report(error)
@@ -639,6 +658,21 @@ public final class AtlasAppModel: ObservableObject {
             throw AtlasAppModelError.invertedMarketCapRange
         }
         return (minimum, maximum)
+    }
+
+    private func loadPathEvidenceSummaries(for paths: [GraphPath]) throws -> [String: PathEvidenceSummary] {
+        let edgeIDs = Set(paths.flatMap(\.edgeIDs)).sorted()
+        var summaries: [String: PathEvidenceSummary] = [:]
+        for edgeID in edgeIDs {
+            guard let relationship = try database.relationship(id: edgeID) else { continue }
+            let details = try database.evidenceDetails(relationshipID: edgeID)
+            summaries[edgeID] = PathEvidenceSummary(
+                relationship: relationship,
+                label: relationshipLabel(relationship),
+                evidenceDetails: details
+            )
+        }
+        return summaries
     }
 
     private static func marketCapUSD(fromMillionsText text: String, label: String) throws -> Int? {

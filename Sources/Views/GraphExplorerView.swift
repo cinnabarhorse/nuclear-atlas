@@ -1,5 +1,6 @@
 import CoreModels
 import GraphEngine
+import GraphStore
 import SwiftUI
 
 struct GraphExplorerView: View {
@@ -153,28 +154,15 @@ private struct PathResultCard: View {
                 .foregroundStyle(.secondary)
             ForEach(path.edgeIDs, id: \.self) { edgeID in
                 if let edge = model.graph.edges.first(where: { $0.id == edgeID }) {
-                    Button {
-                        model.selectEdge(id: edge.id)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(edge.predicate.displayName)
-                                Text("\(edge.confidenceScore)")
-                                Label("\(edge.sourceCount)", systemImage: "doc.text")
-                            }
-                            if !edge.sourceTitles.isEmpty {
-                                Text(edge.sourceTitles.prefix(2).joined(separator: ", "))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .font(.caption2)
-                    }
-                    .buttonStyle(.plain)
+                    PathEdgeCitationRow(
+                        edge: edge,
+                        summary: model.pathEvidenceSummaries[edgeID],
+                        onSelect: { model.selectEdge(id: edge.id) }
+                    )
                 }
             }
         }
-        .frame(width: 260, alignment: .leading)
+        .frame(width: 360, alignment: .leading)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(.quaternary)
@@ -185,5 +173,108 @@ private struct PathResultCard: View {
         model.graph.nodes.first(where: { $0.id == id })?.label
             ?? model.pathTargetOptions.first(where: { $0.id == id })?.label
             ?? model.allEntities.first(where: { $0.id == id })?.canonicalName
+    }
+}
+
+private struct PathEdgeCitationRow: View {
+    var edge: GraphEdge
+    var summary: PathEvidenceSummary?
+    var onSelect: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onSelect) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Label(edge.predicate.displayName, systemImage: "link")
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text("\(edge.confidenceScore)")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(edge.confidenceTierColor.opacity(0.14))
+                            .foregroundStyle(edge.confidenceTierColor)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        Label("\(summary?.evidenceDetails.count ?? edge.sourceCount)", systemImage: "doc.text")
+                    }
+                    if let summary {
+                        Text(summary.label)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                .font(.caption2)
+            }
+            .buttonStyle(.plain)
+            .help("Open full relationship evidence")
+
+            if let summary {
+                PathCitationList(summary: summary)
+            } else {
+                Label("No relationship record found for this edge", systemImage: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(7)
+        .overlay {
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(.quaternary)
+        }
+    }
+}
+
+private struct PathCitationList: View {
+    var summary: PathEvidenceSummary
+
+    private var visibleDetails: [EvidenceDetail] {
+        Array(summary.evidenceDetails.prefix(2))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if visibleDetails.isEmpty {
+                Label("No evidence rows attached", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(visibleDetails) { detail in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(detail.source.title)
+                            .font(.caption2.bold())
+                            .lineLimit(2)
+                        Text("\(detail.source.publisher) · \(sourceTypeLabel(detail.source.sourceType)) · trust \(detail.source.trustLevel)")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        if let quote = detail.evidence.quote, !quote.isEmpty {
+                            Text(quote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+                if summary.evidenceDetails.count > visibleDetails.count {
+                    Text("+ \(summary.evidenceDetails.count - visibleDetails.count) more source row(s)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.caption2)
+    }
+
+    private func sourceTypeLabel(_ sourceType: SourceType) -> String {
+        sourceType.rawValue.replacingOccurrences(of: "_", with: " ")
+    }
+}
+
+private extension GraphEdge {
+    var confidenceTierColor: Color {
+        switch confidenceTier {
+        case .verifiedDirect: .green
+        case .strongPublicEvidence: .blue
+        case .qualifiedOrCapable: .orange
+        case .weakInferred: .pink
+        case .unverified: .gray
+        }
     }
 }
