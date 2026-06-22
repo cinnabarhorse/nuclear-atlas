@@ -142,6 +142,7 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(model.coverageStats.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
+        XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 80)
         XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })

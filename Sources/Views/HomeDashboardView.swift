@@ -9,7 +9,7 @@ struct HomeDashboardView: View {
             VStack(alignment: .leading, spacing: 18) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                     StatTile(title: "Catalog Companies", value: model.coverageStats.companyCount.formatted(), systemImage: "building.2")
-                    StatTile(title: "Public Issuers", value: model.coverageStats.publicCompanyCount.formatted(), systemImage: "chart.line.uptrend.xyaxis")
+                    StatTile(title: "Ticker Links", value: model.coverageStats.marketLinkedCompanyCount.formatted(), systemImage: "chart.line.uptrend.xyaxis")
                     StatTile(title: "Evidence", value: model.coverageStats.evidenceCount.formatted(), systemImage: "doc.text.magnifyingglass")
                     StatTile(title: "Canvas Nodes", value: model.graph.stats.nodeCount.formatted(), systemImage: "circle.grid.cross")
                 }

@@ -49,6 +49,46 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(draft.confidenceScore, 72)
     }
 
+    func testSECEdgarAdapterParsesLocalCompanyTickerJSON() async throws {
+        let json = """
+        {
+          "fields": ["cik", "name", "ticker", "exchange"],
+          "data": [
+            [1486957, "BWX Technologies, Inc.", "BWXT", "NYSE"],
+            [1065059, "CENTRUS ENERGY CORP", "LEU", "NYSE"]
+          ]
+        }
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        try json.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let adapter = SECEdgarAdapter()
+        let documents = try await adapter.fetch(configuration: AdapterConfiguration(localFileURL: url))
+        let drafts = try adapter.parse(documents)
+
+        XCTAssertEqual(drafts.count, 2)
+        let draft = try XCTUnwrap(drafts.first)
+        XCTAssertEqual(draft.id, "draft:sec-edgar:1486957:bwxt")
+        XCTAssertEqual(draft.subjectEntityID, "company:bwx-technologies-inc")
+        XCTAssertEqual(draft.subjectPublicStatus, .public)
+        XCTAssertEqual(draft.subjectTicker, "BWXT")
+        XCTAssertEqual(draft.subjectExchange, "NYSE")
+        XCTAssertEqual(draft.objectEntityID, "security:bwxt-listed-security")
+        XCTAssertEqual(draft.objectEntityType, .security)
+        XCTAssertEqual(draft.objectTicker, "BWXT")
+        XCTAssertEqual(draft.evidenceType, .companyFiling)
+        XCTAssertEqual(draft.confidenceScore, 75)
+
+        let normalized = try XCTUnwrap(try adapter.normalize([draft]).first)
+        XCTAssertEqual(normalized.subject.publicStatus, .public)
+        XCTAssertEqual(normalized.subject.ticker, "BWXT")
+        XCTAssertEqual(normalized.objectEntity?.entityType, .security)
+        XCTAssertEqual(normalized.objectEntity?.ticker, "BWXT")
+        XCTAssertEqual(normalized.source.sourceType, .filing)
+        XCTAssertEqual(normalized.relationship.confidenceScore, 75)
+    }
+
     func testManualAdapterRequiresLocalFile() async throws {
         do {
             _ = try await ManualASMEImportAdapter().fetch(configuration: AdapterConfiguration())

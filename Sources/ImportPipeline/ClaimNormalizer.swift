@@ -13,11 +13,27 @@ public struct ClaimNormalizer: Sendable {
     }
 
     public func normalize(_ draft: ClaimDraft) -> NormalizedClaim {
-        let subjectID = draft.subjectEntityID ?? Slug.entityID(name: draft.subjectName, type: .company)
-        let subject = Entity(id: subjectID, canonicalName: draft.subjectName, entityType: .company)
+        let subjectType = draft.subjectEntityType ?? .company
+        let subjectID = draft.subjectEntityID ?? Slug.entityID(name: draft.subjectName, type: subjectType)
+        let subject = Entity(
+            id: subjectID,
+            canonicalName: draft.subjectName,
+            entityType: subjectType,
+            publicStatus: draft.subjectPublicStatus ?? .unknown,
+            ticker: draft.subjectTicker,
+            exchange: draft.subjectExchange
+        )
 
         let objectEntity: Entity? = draft.objectName.map { name in
-            Entity(id: draft.objectEntityID ?? Slug.entityID(name: name, type: .company), canonicalName: name, entityType: .company)
+            let type = draft.objectEntityType ?? entityType(from: draft.objectEntityID) ?? .company
+            return Entity(
+                id: draft.objectEntityID ?? Slug.entityID(name: name, type: type),
+                canonicalName: name,
+                entityType: type,
+                publicStatus: draft.objectPublicStatus ?? .unknown,
+                ticker: draft.objectTicker,
+                exchange: draft.objectExchange
+            )
         }
         let component: Component? = draft.componentName.map { name in
             Component(id: draft.componentID ?? Slug.componentID(name: name), name: name)
@@ -127,5 +143,12 @@ public struct ClaimNormalizer: Sendable {
         case .userNote, .demo:
             return 5
         }
+    }
+
+    private func entityType(from id: String?) -> EntityType? {
+        guard let prefix = id?.split(separator: ":", maxSplits: 1).first else {
+            return nil
+        }
+        return EntityType(rawValue: String(prefix))
     }
 }

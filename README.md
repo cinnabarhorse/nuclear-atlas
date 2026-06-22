@@ -18,7 +18,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Relationship pathfinder with searchable endpoint controls that builds a path-focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the capped graph canvas.
-- SEC public company ticker/exchange enrichment for 20 direct supplier, certificate-holder, and project-participant issuer matches, modeled as source-backed metadata rather than live financial data.
+- SEC public company ticker/exchange enrichment for 59 market rows: 20 direct issuer matches plus 39 review-needed public-parent exposure leads, modeled as source-backed metadata rather than live financial data.
 - NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, five certification nodes, and standards-body-backed `certified_for` evidence.
 - Reactor project/design seed for Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, and Kemmerer Unit 1/Natrium, enabling source-backed paths such as Doosan Enerbility to AP1000, Aecon to BWRX-300, and TerraPower to Natrium.
@@ -62,7 +62,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match, NRC vendor-inspection, ASME certificate, and reactor project metadata files.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match and exposure, NRC vendor-inspection, ASME certificate, and reactor project metadata files.
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.

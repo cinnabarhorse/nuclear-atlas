@@ -61,7 +61,8 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(reactorProjectRelationships, ReactorProjectSeedDataset.minimumRelationshipCount)
         let coverage = try database.coverageStats()
         XCTAssertGreaterThanOrEqual(coverage.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
-        XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount)
+        XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount + 15)
+        XCTAssertGreaterThanOrEqual(coverage.marketLinkedCompanyCount, 80)
         XCTAssertGreaterThanOrEqual(coverage.evidenceCount, PublicSeedDataset.minimumRelationshipCount)
         XCTAssertGreaterThanOrEqual(coverage.sourceCount, PublicSeedDataset.directoryProfileCount)
         let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
@@ -77,8 +78,16 @@ final class GraphStoreTests: XCTestCase {
         let ihi = try XCTUnwrap(try database.entity(id: "company:ihi-corporation"))
         XCTAssertEqual(ihi.publicStatus, .public)
         XCTAssertEqual(ihi.ticker, "IHICF")
+        let geVernova = try XCTUnwrap(try database.entity(id: "company:ge-vernova-inc"))
+        XCTAssertEqual(geVernova.publicStatus, .public)
+        XCTAssertEqual(geVernova.ticker, "GEV")
+        let emerson = try XCTUnwrap(try database.entity(id: "company:emerson-electric-co"))
+        XCTAssertEqual(emerson.publicStatus, .public)
+        XCTAssertEqual(emerson.ticker, "EMR")
+        XCTAssertNotNil(try database.entity(id: "company:nuscale-power-corp"))
         XCTAssertNotNil(try database.entity(id: "security:bwxt-listed-security"))
         XCTAssertNotNil(try database.entity(id: "security:so-listed-security"))
+        XCTAssertNotNil(try database.entity(id: "security:gev-listed-security"))
         XCTAssertNotNil(try database.entity(id: "company:doosan-enerbility"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-3"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-4"))
@@ -166,7 +175,11 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(categories.contains("component:ans-bg-3111,Waste Management Services"))
         XCTAssertTrue(relationships.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
         XCTAssertTrue(relationships.contains("source:ans:bg:profile-509,https://www.ans.org/news/bg/companies/profile-509"))
-        XCTAssertGreaterThanOrEqual(secMatches.split(whereSeparator: \.isNewline).count, 21)
+        XCTAssertGreaterThanOrEqual(secMatches.split(whereSeparator: \.isNewline).count, 60)
+        XCTAssertTrue(secMatches.contains("row_type,entity_id,canonical_name,security_entity_id"))
+        XCTAssertTrue(secMatches.contains("direct_issuer_match,company:aecon,AECON,security:aegxf-listed-security"))
+        XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:ge-vernova-inc,GE Vernova Inc.,security:gev-listed-security"))
+        XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:emerson-electric-co,Emerson Electric Co,security:emr-listed-security"))
         XCTAssertTrue(secMatches.contains("company:aecon,AECON,security:aegxf-listed-security"))
         XCTAssertTrue(secMatches.contains("company:bwx-technologies-inc,\"BWX Technologies, Inc.\",security:bwxt-listed-security"))
         XCTAssertTrue(secMatches.contains("company:centrus-energy-corp,Centrus Energy Corp.,security:leu-listed-security"))
@@ -275,6 +288,60 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
+    func testAcceptedImportEnrichesExistingCompanyMarketMetadata() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let before = try XCTUnwrap(try database.entity(id: "company:a-a-coatings"))
+        XCTAssertEqual(before.publicStatus, .unknown)
+        XCTAssertNil(before.ticker)
+        XCTAssertNil(before.exchange)
+
+        let draft = ClaimDraft(
+            id: "draft:sec-a-a-coatings",
+            subjectName: "A&A Coatings",
+            subjectEntityID: "company:a-a-coatings",
+            subjectPublicStatus: .public,
+            subjectTicker: "AACT",
+            subjectExchange: "NYSE",
+            predicate: .mentions,
+            objectName: "AACT listed security",
+            objectEntityID: "security:aact-listed-security",
+            objectEntityType: .security,
+            objectPublicStatus: .public,
+            objectTicker: "AACT",
+            objectExchange: "NYSE",
+            sourceTitle: "SEC EDGAR company_tickers_exchange.json",
+            sourceURL: URL(string: "https://www.sec.gov/files/company_tickers_exchange.json"),
+            publisher: "U.S. Securities and Exchange Commission",
+            evidenceType: .companyFiling,
+            quote: "SEC company_tickers_exchange.json lists A&A Coatings with ticker AACT on NYSE.",
+            confidenceScore: 75,
+            status: .accepted
+        )
+
+        XCTAssertEqual(try database.importAcceptedClaims([draft]), 1)
+
+        let after = try XCTUnwrap(try database.entity(id: "company:a-a-coatings"))
+        XCTAssertEqual(after.canonicalName, before.canonicalName)
+        XCTAssertEqual(after.publicStatus, .public)
+        XCTAssertEqual(after.ticker, "AACT")
+        XCTAssertEqual(after.exchange, "NYSE")
+
+        let security = try XCTUnwrap(try database.entity(id: "security:aact-listed-security"))
+        XCTAssertEqual(security.entityType, .security)
+        XCTAssertEqual(security.publicStatus, .public)
+        XCTAssertEqual(security.ticker, "AACT")
+
+        let summaries = try database.relationshipSummaries(entityID: "company:a-a-coatings")
+        XCTAssertTrue(summaries.contains { summary in
+            summary.predicate == .mentions
+                && summary.targetID == "security:aact-listed-security"
+                && summary.evidenceCount == 1
+        })
+        XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
+    }
+
     func testInvalidAcceptedImportDoesNotPartiallyWrite() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()
@@ -354,6 +421,9 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(bwxt.componentNames.contains("Carbon Steel, Seamless"))
         XCTAssertFalse(bwxt.componentNames.contains("Seamless"))
         XCTAssertTrue(bwxt.rankingSignals.contains { $0.contains("evidence") })
+        let geVernova = try XCTUnwrap(candidates.first { $0.entity.id == "company:ge-vernova-inc" })
+        XCTAssertEqual(geVernova.entity.ticker, "GEV")
+        XCTAssertFalse(geVernova.componentNames.isEmpty)
 
         let exposureQualifiedCandidates = try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true)
         XCTAssertFalse(exposureQualifiedCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })

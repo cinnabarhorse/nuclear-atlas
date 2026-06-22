@@ -43,7 +43,7 @@ struct CompanyDirectoryView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 CoverageMetric(title: "Catalog Companies", value: model.coverageStats.companyCount, systemImage: "building.2")
-                CoverageMetric(title: "Public Issuers", value: model.coverageStats.publicCompanyCount, systemImage: "chart.line.uptrend.xyaxis")
+                CoverageMetric(title: "Ticker Links", value: model.coverageStats.marketLinkedCompanyCount, systemImage: "chart.line.uptrend.xyaxis")
                 CoverageMetric(title: "Evidence", value: model.coverageStats.evidenceCount, systemImage: "doc.text.magnifyingglass")
                 CoverageMetric(title: "Sources", value: model.coverageStats.sourceCount, systemImage: "link")
             }

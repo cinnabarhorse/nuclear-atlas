@@ -9,7 +9,7 @@
 - Packaging: Swift Package Manager plus `NuclearSupplyAtlas.xcodeproj`. The Xcode project is a thin wrapper that delegates to `scripts/build-app.sh`, while `Package.swift` remains the source of truth.
 - Tests: XCTest.
 - Export: JSON and CSV in v0.1, GraphML deferred.
-- Networking: no automatic background crawling in v0.1. Source adapters expose interfaces for future explicit fetchers.
+- Networking: no automatic background crawling in v0.1. Source adapters accept local public files and keep live fetchers disabled unless explicitly implemented later.
 
 ## Architecture
 
@@ -17,7 +17,7 @@
 - `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, ASME nuclear certificate, and reactor project/design seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, scored public equity candidates with optional manual market-cap and qualified-source filters, and exports.
 - `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, BFS pathfinder for entity-to-entity, entity-to-component, certification, reactor-project, and reactor-design graph targets, and centrality scoring. The app model filters searchable path endpoint controls and runs path queries against a path-focused local graph so canvas search/cap state does not hide valid routes.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
-- `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, and an SEC EDGAR interface with no automated scraping.
+- `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, and a local SEC EDGAR company ticker JSON adapter with no automated scraping.
 - `Sources/Scoring`: confidence scoring, source quality labels, and bottleneck scoring.
 - `Sources/Views`: three-column SwiftUI app shell, graph explorer, company directory, inspectors, evidence trail, import review, component taxonomy, watchlist, settings, and dashboard.
 
@@ -35,7 +35,7 @@ The store uses deterministic text IDs and migrations for:
 - `watchlist_items`
 - `entity_search` via SQLite FTS5
 
-Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the SEC metadata seed stores public ticker/exchange matches as `security` entities with regulator-backed `mentions` relationships; the NRC seed stores official vendor inspection report sources as `inspected_by` relationships with `regulatory_inspection` evidence; the ASME seed stores active nuclear certificate-holder metadata as `certified_for` relationships with `certification_record` evidence; the reactor project seed stores Vogtle/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, and Kemmerer Unit 1/Natrium owner, operator, design, and participant metadata as project/design relationships with public source evidence. The default graph snapshot is capped for rendering while the Companies directory, search, profiles, inspectors, exports, and database queries still use the full local store.
+Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the SEC metadata seed stores direct public ticker/exchange matches as `security` entities with regulator-backed `mentions` relationships and weaker review-needed public-parent exposure leads; the NRC seed stores official vendor inspection report sources as `inspected_by` relationships with `regulatory_inspection` evidence; the ASME seed stores active nuclear certificate-holder metadata as `certified_for` relationships with `certification_record` evidence; the reactor project seed stores Vogtle/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, and Kemmerer Unit 1/Natrium owner, operator, design, and participant metadata as project/design relationships with public source evidence. The default graph snapshot is capped for rendering while the Companies directory, search, profiles, inspectors, exports, and database queries still use the full local store.
 
 ## Import Flow
 

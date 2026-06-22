@@ -29,9 +29,17 @@ public struct ClaimDraft: Identifiable, Codable, Hashable, Sendable {
     public var id: String
     public var subjectName: String
     public var subjectEntityID: String?
+    public var subjectEntityType: EntityType?
+    public var subjectPublicStatus: PublicStatus?
+    public var subjectTicker: String?
+    public var subjectExchange: String?
     public var predicate: RelationshipPredicate
     public var objectName: String?
     public var objectEntityID: String?
+    public var objectEntityType: EntityType?
+    public var objectPublicStatus: PublicStatus?
+    public var objectTicker: String?
+    public var objectExchange: String?
     public var componentName: String?
     public var componentID: String?
     public var certificationName: String?
@@ -49,9 +57,17 @@ public struct ClaimDraft: Identifiable, Codable, Hashable, Sendable {
         id: String = UUID().uuidString,
         subjectName: String,
         subjectEntityID: String? = nil,
+        subjectEntityType: EntityType? = nil,
+        subjectPublicStatus: PublicStatus? = nil,
+        subjectTicker: String? = nil,
+        subjectExchange: String? = nil,
         predicate: RelationshipPredicate,
         objectName: String? = nil,
         objectEntityID: String? = nil,
+        objectEntityType: EntityType? = nil,
+        objectPublicStatus: PublicStatus? = nil,
+        objectTicker: String? = nil,
+        objectExchange: String? = nil,
         componentName: String? = nil,
         componentID: String? = nil,
         certificationName: String? = nil,
@@ -68,9 +84,17 @@ public struct ClaimDraft: Identifiable, Codable, Hashable, Sendable {
         self.id = id
         self.subjectName = subjectName
         self.subjectEntityID = subjectEntityID
+        self.subjectEntityType = subjectEntityType
+        self.subjectPublicStatus = subjectPublicStatus
+        self.subjectTicker = subjectTicker
+        self.subjectExchange = subjectExchange
         self.predicate = predicate
         self.objectName = objectName
         self.objectEntityID = objectEntityID
+        self.objectEntityType = objectEntityType
+        self.objectPublicStatus = objectPublicStatus
+        self.objectTicker = objectTicker
+        self.objectExchange = objectExchange
         self.componentName = componentName
         self.componentID = componentID
         self.certificationName = certificationName

@@ -100,6 +100,7 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
 public struct AtlasCoverageStats: Hashable, Sendable {
     public var companyCount: Int
     public var publicCompanyCount: Int
+    public var marketLinkedCompanyCount: Int
     public var componentCount: Int
     public var relationshipCount: Int
     public var evidenceCount: Int
@@ -108,6 +109,7 @@ public struct AtlasCoverageStats: Hashable, Sendable {
     public init(
         companyCount: Int = 0,
         publicCompanyCount: Int = 0,
+        marketLinkedCompanyCount: Int = 0,
         componentCount: Int = 0,
         relationshipCount: Int = 0,
         evidenceCount: Int = 0,
@@ -115,6 +117,7 @@ public struct AtlasCoverageStats: Hashable, Sendable {
     ) {
         self.companyCount = companyCount
         self.publicCompanyCount = publicCompanyCount
+        self.marketLinkedCompanyCount = marketLinkedCompanyCount
         self.componentCount = componentCount
         self.relationshipCount = relationshipCount
         self.evidenceCount = evidenceCount
@@ -621,7 +624,18 @@ public final class AtlasDatabase: @unchecked Sendable {
                             )
                            THEN 1 ELSE 0
                        END) AS qualified_source_count,
-                       GROUP_CONCAT(c.name, char(31)) AS component_names
+                       GROUP_CONCAT(c.name, char(31)) AS component_names,
+                       (
+                           SELECT GROUP_CONCAT(exposure_component.name, char(31))
+                           FROM relationships exposure
+                           JOIN relationships exposure_child_relationship
+                             ON exposure_child_relationship.subject_entity_id = exposure.object_entity_id
+                           JOIN components exposure_component
+                             ON exposure_component.id = exposure_child_relationship.object_component_id
+                           WHERE exposure.subject_entity_id = e.id
+                             AND exposure.relationship_scope = ?
+                             AND exposure.object_entity_id IS NOT NULL
+                       ) AS exposure_component_names
                 FROM entities e
                 JOIN relationships r ON r.subject_entity_id = e.id OR r.object_entity_id = e.id
                 LEFT JOIN components c ON c.id = r.object_component_id
@@ -638,6 +652,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                          relationship_count DESC
                 """, arguments: [
                     PublicMarketSeedDataset.scope,
+                    PublicMarketSeedDataset.scope,
                     minimumConfidence,
                     minimumManualMarketCapUSD, minimumManualMarketCapUSD,
                     maximumManualMarketCapUSD, maximumManualMarketCapUSD,
@@ -651,6 +666,10 @@ public final class AtlasDatabase: @unchecked Sendable {
                 let bestSourceTrust: Int = row["best_source_trust"]
                 let qualifiedSourceCount: Int = row["qualified_source_count"]
                 let components = (row["component_names"] as String?)
+                    .map { names in
+                        Array(Set(names.split(separator: "\u{1F}").map(String.init))).sorted()
+                    } ?? []
+                let exposureComponents = (row["exposure_component_names"] as String?)
                     .map { names in
                         Array(Set(names.split(separator: "\u{1F}").map(String.init))).sorted()
                     } ?? []
@@ -674,7 +693,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                         bestSourceTrust: bestSourceTrust,
                         qualifiedSourceCount: qualifiedSourceCount
                     ),
-                    componentNames: components
+                    componentNames: Array(Set(components + exposureComponents)).sorted()
                 )
             }
             return candidates.sorted { lhs, rhs in
@@ -697,6 +716,24 @@ public final class AtlasDatabase: @unchecked Sendable {
                 publicCompanyCount: try Int.fetchOne(
                     db,
                     sql: "SELECT COUNT(*) FROM entities WHERE entity_type = 'company' AND public_status = 'public'"
+                ) ?? 0,
+                marketLinkedCompanyCount: try Int.fetchOne(
+                    db,
+                    sql: """
+                        SELECT COUNT(DISTINCT id)
+                        FROM (
+                            SELECT id
+                            FROM entities
+                            WHERE entity_type = 'company' AND public_status = 'public'
+                            UNION
+                            SELECT r.object_entity_id AS id
+                            FROM relationships r
+                            JOIN entities e ON e.id = r.object_entity_id
+                            WHERE r.relationship_scope = ?
+                              AND e.entity_type = 'company'
+                        )
+                        """,
+                    arguments: [PublicMarketSeedDataset.scope]
                 ) ?? 0,
                 componentCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM components") ?? 0,
                 relationshipCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM relationships") ?? 0,
@@ -1443,11 +1480,11 @@ private extension AtlasDatabase {
         )
         try db.execute(sql: """
             DELETE FROM sources
-            WHERE id = ?
+            WHERE id IN (?, ?)
               AND NOT EXISTS (
                   SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
               )
-            """, arguments: [PublicMarketSeedDataset.sourceID])
+            """, arguments: [PublicMarketSeedDataset.sourceID, PublicMarketSeedDataset.exposureSourceID])
         try db.execute(sql: """
             DELETE FROM entities
             WHERE entity_type = 'security'
@@ -1575,11 +1612,34 @@ private extension AtlasDatabase {
     static func insertEntityIfMissing(_ entity: Entity, db: Database) throws {
         let now = DateParsing.requiredString(Date())
         try db.execute(sql: """
-            INSERT OR IGNORE INTO entities (
+            INSERT INTO entities (
                 id, canonical_name, entity_type, country_code, website_url, public_status, ticker, exchange,
                 parent_entity_id, description, nuclear_exposure_note, bottleneck_score, evidence_strength,
                 component_criticality, manual_market_cap_usd, investability_note, open_questions, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                entity_type = CASE
+                    WHEN entities.entity_type = 'unknown' THEN excluded.entity_type
+                    ELSE entities.entity_type
+                END,
+                country_code = COALESCE(entities.country_code, excluded.country_code),
+                website_url = COALESCE(entities.website_url, excluded.website_url),
+                public_status = CASE
+                    WHEN entities.public_status = 'unknown' AND excluded.public_status != 'unknown' THEN excluded.public_status
+                    ELSE entities.public_status
+                END,
+                ticker = COALESCE(entities.ticker, excluded.ticker),
+                exchange = COALESCE(entities.exchange, excluded.exchange),
+                parent_entity_id = COALESCE(entities.parent_entity_id, excluded.parent_entity_id),
+                description = COALESCE(entities.description, excluded.description),
+                nuclear_exposure_note = COALESCE(entities.nuclear_exposure_note, excluded.nuclear_exposure_note),
+                bottleneck_score = COALESCE(entities.bottleneck_score, excluded.bottleneck_score),
+                evidence_strength = COALESCE(entities.evidence_strength, excluded.evidence_strength),
+                component_criticality = COALESCE(entities.component_criticality, excluded.component_criticality),
+                manual_market_cap_usd = COALESCE(entities.manual_market_cap_usd, excluded.manual_market_cap_usd),
+                investability_note = COALESCE(entities.investability_note, excluded.investability_note),
+                open_questions = COALESCE(entities.open_questions, excluded.open_questions),
+                updated_at = excluded.updated_at
             """, arguments: [
                 entity.id, entity.canonicalName, entity.entityType.rawValue, entity.countryCode,
                 entity.websiteURL?.absoluteString, entity.publicStatus.rawValue, entity.ticker, entity.exchange,
