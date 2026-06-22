@@ -43,6 +43,14 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(nrcVendorInspectionRelationships, NRCVendorInspectionSeedDataset.minimumRelationshipCount)
+        let asmeNuclearCertificateRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [ASMENuclearCertificateSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(asmeNuclearCertificateRelationships, ASMENuclearCertificateSeedDataset.minimumRelationshipCount)
         let coverage = try database.coverageStats()
         XCTAssertGreaterThanOrEqual(coverage.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount)
@@ -75,6 +83,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertGreaterThan(supplierGraph.edges.count, 100)
         XCTAssertTrue(supplierGraph.edges.contains { $0.sourceID == "company:westinghouse-electric-co-llc" })
         XCTAssertTrue(supplierGraph.edges.contains { $0.predicate == .inspectedBy })
+        let asmeSearch = try database.searchCatalog("N-1149")
+        XCTAssertTrue(asmeSearch.contains { $0.relationshipID == "rel:asme-cert:n-1149:n" })
+        let certificationSearch = try database.searchCatalog("ASME NPT")
+        XCTAssertTrue(certificationSearch.contains { $0.certificationID == "certification:asme-npt" })
         let nrcSearch = try database.searchCatalog("ML23331A790")
         XCTAssertTrue(nrcSearch.contains { $0.relationshipID == "rel:nrc-vendor-inspection:ml23331a790" })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
@@ -91,12 +103,14 @@ final class GraphStoreTests: XCTestCase {
         let manifestURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_manifest.json")
         let secMatchesURL = packageRoot.appendingPathComponent("data/public/sec_company_ticker_matches.csv")
         let nrcInspectionsURL = packageRoot.appendingPathComponent("data/public/nrc_vendor_inspection_reports.csv")
+        let asmeCertificatesURL = packageRoot.appendingPathComponent("data/public/asme_nuclear_certificates.csv")
         let companies = try String(contentsOf: companiesURL, encoding: .utf8)
         let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
         let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
         let manifest = try String(contentsOf: manifestURL, encoding: .utf8)
         let secMatches = try String(contentsOf: secMatchesURL, encoding: .utf8)
         let nrcInspections = try String(contentsOf: nrcInspectionsURL, encoding: .utf8)
+        let asmeCertificates = try String(contentsOf: asmeCertificatesURL, encoding: .utf8)
 
         XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
         XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
@@ -120,6 +134,11 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(nrcInspections.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC,company,US,Westinghouse Electric Company,2026-01-13,ML25352A091"))
         XCTAssertTrue(nrcInspections.contains("company:doosan-enerbility,Doosan Enerbility,company,KR,Doosan Enerbility,2024-07-08,ML24177A154"))
         XCTAssertTrue(nrcInspections.contains("https://www.nrc.gov/docs/ML2333/ML23331A790.pdf"))
+        XCTAssertGreaterThanOrEqual(asmeCertificates.split(whereSeparator: \.isNewline).count, 403)
+        XCTAssertTrue(asmeCertificates.contains("company:valcor-engineering-corp,Valcor Engineering Corp.,Valcor Engineering Corporation,USA,certification:asme-n,N,Nuclear Components,N-1076"))
+        XCTAssertTrue(asmeCertificates.contains("company:westinghouse-electric-company-llc,Westinghouse Electric Company LLC,Westinghouse Electric Company LLC,USA,certification:asme-n,N,Nuclear Components,N-1149"))
+        XCTAssertTrue(asmeCertificates.contains("company:curtiss-wright,Curtiss-Wright,Curtiss-Wright Flow Control Corporation,USA,certification:asme-nv,NV,Nuclear Safety Relief Valves,N-1949"))
+        XCTAssertTrue(asmeCertificates.contains("https://caconnect.asme.org/directory"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
@@ -287,6 +306,12 @@ final class GraphStoreTests: XCTestCase {
         let curtissWright = try XCTUnwrap(exposureQualifiedCandidates.first { $0.entity.id == "company:curtiss-wright" })
         XCTAssertEqual(curtissWright.entity.ticker, "CW")
         XCTAssertGreaterThanOrEqual(curtissWright.qualifiedSourceCount, 2)
+        let curtissSummaries = try database.relationshipSummaries(entityID: "company:curtiss-wright")
+        XCTAssertTrue(curtissSummaries.contains { summary in
+            summary.predicate == .certifiedFor
+                && summary.targetLabel == "ASME NV"
+                && summary.bestSourceTrust == 88
+        })
         let thermoSummaries = try database.relationshipSummaries(entityID: "company:thermo-fisher-scientific")
         XCTAssertTrue(thermoSummaries.contains { summary in
             summary.predicate == .inspectedBy

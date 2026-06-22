@@ -31,6 +31,8 @@ The default database also includes a small SEC company ticker/exchange enrichmen
 
 The default database now includes a curated NRC vendor QA inspection seed mirrored in `data/public/nrc_vendor_inspection_reports.csv`. These rows use official NRC vendor inspection report URLs and accession numbers to add `inspected_by` relationships and `regulatory_inspection` evidence. They prove that the NRC published an inspection report for the named supplier or facility and scope; they do not prove a purchase order, customer relationship, formal qualification status, current availability, or current revenue exposure.
 
+The default database also includes an ASME Certificate Holder Search seed mirrored in `data/public/asme_nuclear_certificates.csv`. These rows use public ASME certificate-holder metadata for active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records to add `certified_for` relationships and `certification_record` evidence. They prove that ASME listed an active certificate record for the named holder and certificate type on the access date; they do not prove a purchase order, customer relationship, current product availability, reactor-project participation, or current revenue exposure.
+
 Source records should include title, source type, publisher, author when known, publication date when known, access date, URL or accession number, license note, and trust level.
 
 Detailed source hierarchy and evidence handling rules live in [source-quality-guide.md](source-quality-guide.md).

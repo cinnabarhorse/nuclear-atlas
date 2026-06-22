@@ -320,18 +320,27 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: [NRCVendorInspectionSeedDataset.scope]
             ) ?? 0
         }
+        let asmeNuclearCertificateRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [ASMENuclearCertificateSeedDataset.scope]
+            ) ?? 0
+        }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
         let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
         let shouldSeedPublicMarket = isFirstSeed || publicMarketRelationshipCount < PublicMarketSeedDataset.minimumRelationshipCount
         let shouldSeedNRCVendorInspections = isFirstSeed || nrcVendorInspectionRelationshipCount < NRCVendorInspectionSeedDataset.minimumRelationshipCount
-        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections else { return }
+        let shouldSeedASMENuclearCertificates = isFirstSeed || asmeNuclearCertificateRelationshipCount < ASMENuclearCertificateSeedDataset.minimumRelationshipCount
+        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections || shouldSeedASMENuclearCertificates else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
             let publicSeed = shouldSeedPublicDirectory ? PublicSeedDataset.make() : nil
             let publicMarketSeed = shouldSeedPublicMarket ? PublicMarketSeedDataset.make() : nil
             let nrcVendorInspectionSeed = shouldSeedNRCVendorInspections ? NRCVendorInspectionSeedDataset.make() : nil
+            let asmeNuclearCertificateSeed = shouldSeedASMENuclearCertificates ? ASMENuclearCertificateSeedDataset.make() : nil
             if shouldSeedPublicDirectory {
                 try Self.clearGeneratedPublicSeed(db)
             }
@@ -341,6 +350,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             if shouldSeedNRCVendorInspections {
                 try Self.clearGeneratedNRCVendorInspectionSeed(db)
             }
+            if shouldSeedASMENuclearCertificates {
+                try Self.clearGeneratedASMENuclearCertificateSeed(db)
+            }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
             }
@@ -348,6 +360,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertComponent(component, db: db)
             }
             for certification in demo?.certifications ?? [] {
+                try Self.insertCertification(certification, db: db)
+            }
+            for certification in asmeNuclearCertificateSeed?.certifications ?? [] {
                 try Self.insertCertification(certification, db: db)
             }
             for source in demo?.sources ?? [] {
@@ -362,6 +377,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for source in nrcVendorInspectionSeed?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
+            for source in asmeNuclearCertificateSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
             for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
@@ -372,6 +390,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEntity(entity, db: db)
             }
             for entity in nrcVendorInspectionSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in asmeNuclearCertificateSeed?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for relationship in demo?.relationships ?? [] {
@@ -386,6 +407,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for relationship in nrcVendorInspectionSeed?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
+            for relationship in asmeNuclearCertificateSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
             for evidence in demo?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
@@ -396,6 +420,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEvidence(evidence, db: db)
             }
             for evidence in nrcVendorInspectionSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in asmeNuclearCertificateSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
@@ -676,28 +703,32 @@ public final class AtlasDatabase: @unchecked Sendable {
                     FROM entity_search
                     JOIN entities ON entities.id = entity_search.entity_id
                     WHERE entity_search MATCH ?
-                    ORDER BY CASE entities.entity_type
+                    ORDER BY
+                      CASE WHEN UPPER(COALESCE(entities.ticker, '')) = UPPER(?) THEN 0 ELSE 1 END,
+                      CASE entities.entity_type
                         WHEN 'company' THEN 0
                         WHEN 'subsidiary' THEN 1
                         WHEN 'security' THEN 2
                         ELSE 3
                     END, rank
                     LIMIT ?
-                    """, arguments: [terms, limit])
+                    """, arguments: [terms, trimmed, limit])
                 return rows.map(Self.entity(from:))
             } catch {
                 let like = "%\(trimmed)%"
                 let rows = try Row.fetchAll(db, sql: """
                     SELECT * FROM entities
                     WHERE canonical_name LIKE ? OR ticker LIKE ? OR description LIKE ?
-                    ORDER BY CASE entity_type
+                    ORDER BY
+                      CASE WHEN UPPER(COALESCE(ticker, '')) = UPPER(?) THEN 0 ELSE 1 END,
+                      CASE entity_type
                         WHEN 'company' THEN 0
                         WHEN 'subsidiary' THEN 1
                         WHEN 'security' THEN 2
                         ELSE 3
                     END, canonical_name
                     LIMIT ?
-                    """, arguments: [like, like, like, limit])
+                    """, arguments: [like, like, like, trimmed, limit])
                 return rows.map(Self.entity(from:))
             }
         }
@@ -716,6 +747,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                 WHERE canonical_name LIKE ? OR ticker LIKE ? OR exchange LIKE ? OR description LIKE ?
                    OR nuclear_exposure_note LIKE ? OR investability_note LIKE ? OR open_questions LIKE ?
                 ORDER BY
+                  CASE WHEN UPPER(COALESCE(ticker, '')) = UPPER(?) THEN 0 ELSE 1 END,
                   CASE entity_type
                     WHEN 'company' THEN 0
                     WHEN 'subsidiary' THEN 1
@@ -725,7 +757,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                   CASE WHEN canonical_name LIKE ? THEN 0 ELSE 1 END,
                   canonical_name
                 LIMIT ?
-                """, arguments: [like, like, like, like, like, like, like, like, limitPerCategory * 2])
+                """, arguments: [like, like, like, like, like, like, like, trimmed, like, limitPerCategory * 2])
             for row in entityRows {
                 let entity = Self.entity(from: row)
                 results.append(AtlasSearchResult(
@@ -1388,6 +1420,34 @@ private extension AtlasDatabase {
             WHERE id LIKE 'source:nrc:vendor-inspection:%'
               AND NOT EXISTS (
                   SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """)
+    }
+
+    static func clearGeneratedASMENuclearCertificateSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [ASMENuclearCertificateSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [ASMENuclearCertificateSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE (id = ? OR id LIKE 'source:asme:certificate:%')
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """, arguments: [ASMENuclearCertificateSeedDataset.directorySourceID])
+        try db.execute(sql: """
+            DELETE FROM certifications
+            WHERE id LIKE 'certification:asme-%'
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships
+                  WHERE relationships.object_certification_id = certifications.id
               )
             """)
     }
