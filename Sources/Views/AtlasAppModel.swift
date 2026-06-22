@@ -120,7 +120,7 @@ public final class AtlasAppModel: ObservableObject {
             try reloadGraph()
             try refreshWatchlist()
             try refreshResearchViews()
-            statusMessage = "Loaded demo graph"
+            statusMessage = "Loaded graph"
         } catch {
             report(error)
         }

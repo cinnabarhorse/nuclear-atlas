@@ -100,7 +100,8 @@ struct GraphCanvasView: View {
             let style = StrokeStyle(lineWidth: selected ? 3 : max(1, CGFloat(edge.confidenceScore) / 45), lineCap: .round, dash: edge.isInferred ? [6, 5] : [])
             context.stroke(path, with: .color(edgeColor(edge)), style: style)
 
-            if zoom > 0.8 {
+            let showEdgeAnnotation = selected || (zoom > 1.35 && snapshot.edges.count <= 180)
+            if showEdgeAnnotation {
                 let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
                 context.draw(
                     Text(edge.predicate.displayName)
@@ -115,6 +116,7 @@ struct GraphCanvasView: View {
             }
         }
 
+        let highlightedNodeCount = snapshot.nodes.filter(\.isHighlighted).count
         for node in snapshot.nodes {
             let point = screenPoint(for: nodePosition(node), size: size)
             let radius = CGFloat(12 + min(10, node.degree * 2)) * max(0.85, zoom * 0.5)
@@ -127,8 +129,26 @@ struct GraphCanvasView: View {
             if pinnedPositions[node.id] != nil {
                 context.stroke(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(.secondary.opacity(0.65)), lineWidth: 1.5)
             }
-            context.draw(Text(node.label).font(.caption).foregroundStyle(.primary), at: CGPoint(x: point.x, y: point.y + radius + 12))
+            if shouldDrawLabel(for: node, highlightedNodeCount: highlightedNodeCount) {
+                context.draw(Text(node.label).font(.caption).foregroundStyle(.primary), at: CGPoint(x: point.x, y: point.y + radius + 12))
+            }
         }
+    }
+
+    private func shouldDrawLabel(for node: GraphNode, highlightedNodeCount: Int) -> Bool {
+        if node.id == selectedNodeID || pinnedPositions[node.id] != nil {
+            return true
+        }
+        if node.isHighlighted && highlightedNodeCount <= 40 {
+            return true
+        }
+        if snapshot.nodes.count <= 140 {
+            return zoom > 0.65
+        }
+        if snapshot.nodes.count <= 320 {
+            return zoom > 1.25 && node.degree >= 2
+        }
+        return zoom > 1.6 && node.degree >= 5
     }
 
     private func hitTest(location: CGPoint, size: CGSize) {

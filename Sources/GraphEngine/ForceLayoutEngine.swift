@@ -42,7 +42,16 @@ public struct ForceLayoutEngine: Sendable {
             positions[id] = GraphPosition(x: cos(angle) * radius, y: sin(angle) * radius)
         }
 
-        for _ in 0..<iterations {
+        let iterationCount: Int
+        if nodes.count > 900 {
+            iterationCount = min(iterations, 18)
+        } else if nodes.count > 450 {
+            iterationCount = min(iterations, 35)
+        } else {
+            iterationCount = iterations
+        }
+
+        for _ in 0..<iterationCount {
             var deltas = Dictionary(uniqueKeysWithValues: sortedIDs.map { ($0, GraphPosition(x: 0, y: 0)) })
 
             for i in 0..<sortedIDs.count {

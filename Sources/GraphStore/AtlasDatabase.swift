@@ -274,21 +274,24 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: ["source:demo:synthetic-not-public-fact"]
             ) ?? false
         }
-        let hasPublicSeedSource = try dbQueue.read { db in
-            try Bool.fetchOne(
+        let publicSeedRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
                 db,
-                sql: "SELECT EXISTS(SELECT 1 FROM sources WHERE id = ?)",
-                arguments: ["source:ans:online-buyers-guide"]
-            ) ?? false
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: ["public_seed"]
+            ) ?? 0
         }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
-        let shouldSeedPublicDirectory = isFirstSeed || !hasPublicSeedSource
+        let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
         guard shouldSeedDemo || shouldSeedPublicDirectory else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
             let publicSeed = shouldSeedPublicDirectory ? PublicSeedDataset.make() : nil
+            if shouldSeedPublicDirectory {
+                try Self.clearGeneratedPublicSeed(db)
+            }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
             }
@@ -830,7 +833,9 @@ public final class AtlasDatabase: @unchecked Sendable {
 
             let pruned = Self.prune(nodes: Array(nodesByID.values), edges: edges, filters: filters)
             hidden += edges.count - pruned.edges.count
-            return (pruned.nodes, pruned.edges, hidden)
+            let limited = Self.limitGraph(nodes: pruned.nodes, edges: pruned.edges, filters: filters)
+            hidden += pruned.edges.count - limited.edges.count
+            return (limited.nodes, limited.edges, hidden)
         }
 
         let cached = layoutCache[filters.filterHash] ?? [:]
@@ -1197,6 +1202,30 @@ public final class AtlasDatabase: @unchecked Sendable {
 private extension AtlasDatabase {
     static func isNormalizedURL(_ value: String) -> Bool {
         URLNormalizer.normalize(value)?.absoluteString == value
+    }
+
+    static func clearGeneratedPublicSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = 'public_seed'
+            )
+            """)
+        try db.execute(sql: "DELETE FROM relationships WHERE relationship_scope = 'public_seed'")
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE (id = ? OR id LIKE 'source:ans:bg:profile-%')
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """, arguments: [PublicSeedDataset.collectionSourceID])
+        try db.execute(sql: """
+            DELETE FROM components
+            WHERE (id = 'component:nuclear-supply-chain-services' OR id LIKE 'component:ans-bg-%')
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships WHERE relationships.object_component_id = components.id
+              )
+            """)
     }
 
     static func insertEntity(_ entity: Entity, db: Database) throws {
@@ -1619,6 +1648,41 @@ private extension AtlasDatabase {
         return (
             nodes.filter { reachable.contains($0.id) },
             edges.filter { reachable.contains($0.sourceID) && reachable.contains($0.targetID) }
+        )
+    }
+
+    static func limitGraph(nodes: [GraphNode], edges: [GraphEdge], filters: GraphFilters) -> (nodes: [GraphNode], edges: [GraphEdge]) {
+        let hasFocus = !filters.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || filters.selectedEntityID != nil
+            || !filters.componentIDs.isEmpty
+            || !filters.countryCodes.isEmpty
+            || !filters.confidenceTiers.isEmpty
+            || !filters.publicStatuses.isEmpty
+            || !filters.predicates.isEmpty
+            || filters.minimumConfidence > 30
+        let limit = hasFocus ? 2_000 : 450
+        guard edges.count > limit else { return (nodes, edges) }
+
+        let selectedID = filters.selectedEntityID
+        let keptEdges = edges.sorted { lhs, rhs in
+            let lhsSelected = selectedID.map { lhs.sourceID == $0 || lhs.targetID == $0 } ?? false
+            let rhsSelected = selectedID.map { rhs.sourceID == $0 || rhs.targetID == $0 } ?? false
+            if lhsSelected != rhsSelected { return lhsSelected }
+            if lhs.confidenceScore != rhs.confidenceScore { return lhs.confidenceScore > rhs.confidenceScore }
+            if lhs.sourceCount != rhs.sourceCount { return lhs.sourceCount > rhs.sourceCount }
+            return lhs.id < rhs.id
+        }
+        .prefix(limit)
+
+        var keptNodeIDs = Set<String>()
+        for edge in keptEdges {
+            keptNodeIDs.insert(edge.sourceID)
+            keptNodeIDs.insert(edge.targetID)
+        }
+
+        return (
+            nodes.filter { keptNodeIDs.contains($0.id) },
+            Array(keptEdges)
         )
     }
 

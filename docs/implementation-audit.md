@@ -9,9 +9,9 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Core models for entities, relationships, evidence, sources, components, certifications, confidence tiers, import jobs, claim drafts, and graph snapshots.
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
-- Public starter seed with 60+ ANS Online Buyers Guide supplier-directory entities, mirrored under `data/public`.
+- Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability relationships mirrored under `data/public`.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
-- Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
+- Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and a capped default snapshot so the full public seed remains searchable without overloading the initial canvas.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
 - Component taxonomy view.
@@ -49,4 +49,4 @@ swift test
 sh scripts/build-app.sh
 ```
 
-Runtime checks should confirm launch, public seed company count, graph rendering, search, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+Runtime checks should confirm launch, public seed company/category/relationship counts, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.

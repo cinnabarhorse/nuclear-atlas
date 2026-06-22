@@ -1,7 +1,7 @@
 import CoreModels
 import Foundation
 import GraphEngine
-import GraphStore
+@testable import GraphStore
 import ImportPipeline
 import XCTest
 
@@ -11,23 +11,38 @@ final class GraphStoreTests: XCTestCase {
         try database.seedDemoIfNeeded()
 
         let entities = try database.entities()
-        XCTAssertGreaterThanOrEqual(entities.count, 65)
-        XCTAssertGreaterThanOrEqual(entities.filter { $0.entityType == .company }.count, 60)
-        XCTAssertFalse(try database.components().isEmpty)
+        XCTAssertGreaterThanOrEqual(entities.filter { $0.entityType == .company }.count, PublicSeedDataset.minimumCompanyEntityCount)
+        XCTAssertGreaterThanOrEqual(try database.components().count, PublicSeedDataset.categoryCount)
         XCTAssertNotNil(try database.entity(id: "company:westinghouse-electric-co-llc"))
         XCTAssertNotNil(try database.entity(id: "company:framatome-inc"))
         XCTAssertNotNil(try database.entity(id: "company:mirion-technologies-inc"))
+        XCTAssertNotNil(try database.entity(id: "company:bwx-technologies-inc"))
+        XCTAssertNotNil(try database.entity(id: "company:centrus-energy-corp"))
+
+        let publicSeedRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: ["public_seed"]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(publicSeedRelationships, PublicSeedDataset.minimumRelationshipCount)
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
         XCTAssertGreaterThan(graph.edges.count, 0)
+        XCTAssertLessThanOrEqual(graph.edges.count, 900)
+        XCTAssertGreaterThan(graph.stats.hiddenCount, 20_000)
         let citedEdge = try XCTUnwrap(graph.edges.first { $0.id == "rel:demo:atlas-forge-large-forgings" })
         XCTAssertTrue(citedEdge.sourceTitles.contains("Synthetic demo data - not a public supplier claim"))
 
-        let search = try database.searchEntities("Forge")
+        let search = try database.searchEntities("Atlas Forge")
         XCTAssertEqual(search.first?.canonicalName, "Atlas Forge Works")
-        let supplierSearch = try database.searchEntities("Westinghouse")
-        XCTAssertEqual(supplierSearch.first?.canonicalName, "Westinghouse Electric Co. LLC")
+        let supplierSearch = try database.searchEntities("Westinghouse Electric Co. LLC")
+        XCTAssertTrue(supplierSearch.contains { $0.id == "company:westinghouse-electric-co-llc" })
+        let supplierGraph = try database.loadGraph(filters: GraphFilters(searchQuery: "Westinghouse Electric Co. LLC"))
+        XCTAssertGreaterThan(supplierGraph.edges.count, 100)
+        XCTAssertTrue(supplierGraph.edges.contains { $0.sourceID == "company:westinghouse-electric-co-llc" })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
@@ -36,20 +51,30 @@ final class GraphStoreTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let seedURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_companies.csv")
-        let contents = try String(contentsOf: seedURL, encoding: .utf8)
-        let lines = contents.split(whereSeparator: \.isNewline).map(String.init)
+        let companiesURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_companies.csv")
+        let categoriesURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_categories.csv")
+        let relationshipsURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_company_categories.csv")
+        let manifestURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_manifest.json")
+        let companies = try String(contentsOf: companiesURL, encoding: .utf8)
+        let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
+        let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
+        let manifest = try String(contentsOf: manifestURL, encoding: .utf8)
 
-        XCTAssertGreaterThanOrEqual(lines.count, 65)
-        XCTAssertEqual(
-            lines.first,
-            "id,canonical_name,entity_type,public_status,ticker,exchange,relationship_predicate,component_id,source_id,source_url,access_date,evidence_note"
-        )
-        XCTAssertTrue(contents.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
-        XCTAssertTrue(contents.contains("company:framatome-inc,Framatome Inc."))
-        XCTAssertTrue(contents.contains("company:mirion-technologies-inc,\"Mirion Technologies, Inc.\",company,public,MIR,NYSE"))
-        XCTAssertTrue(contents.contains(",https://www.ans.org/news/bg,2026-06-22,"))
-        XCTAssertFalse(contents.contains("https://www.ans.org/news/bg/,"))
+        XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
+        XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
+        XCTAssertGreaterThanOrEqual(relationships.split(whereSeparator: \.isNewline).count, 29_615)
+        XCTAssertTrue(manifest.contains("\"company_count\": 640"))
+        XCTAssertTrue(manifest.contains("\"category_count\": 2452"))
+        XCTAssertTrue(manifest.contains("\"company_category_relationship_count\": 29614"))
+        XCTAssertTrue(companies.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
+        XCTAssertTrue(companies.contains("company:framatome-inc,Framatome Inc."))
+        XCTAssertTrue(companies.contains("company:bwx-technologies-inc,\"BWX Technologies, Inc.\""))
+        XCTAssertTrue(companies.contains("company:mirion-technologies-inc,\"Mirion Technologies, Inc.\",company,public,MIR,NYSE"))
+        XCTAssertTrue(categories.contains("component:ans-bg-790,Laser Decontamination"))
+        XCTAssertTrue(categories.contains("component:ans-bg-3111,Waste Management Services"))
+        XCTAssertTrue(relationships.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
+        XCTAssertTrue(relationships.contains("source:ans:bg:profile-509,https://www.ans.org/news/bg/companies/profile-509"))
+        XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
     func testDemoSeedRefreshesMigratedInvestorMetadata() throws {
