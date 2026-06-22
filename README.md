@@ -7,7 +7,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 ## What v0.1 includes
 
 - Native SwiftUI macOS app with a three-column research layout.
-- SwiftUI Canvas graph with pan, zoom, categorized search, selection, country, component, confidence score/tier, inferred-link, public/private, and relationship-type filters.
+- SwiftUI Canvas graph with pan, zoom, categorized search, selection, country, component, confidence score/tier, inferred-link, public/private, relationship-type filters, and user-selectable graph scale controls up to 25,000 matched edges.
 - Local SQLite persistence through GRDB.swift.
 - Deterministic migrations for entities, aliases, components, certifications, sources, relationships, evidence, watchlist items, and FTS5 search.
 - CSV and JSON claim import with an editable human review queue.
@@ -17,7 +17,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Optional manually entered market-cap metadata, component-category filtering, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Relationship pathfinder with searchable endpoint controls that builds a path-focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
-- Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the capped graph canvas.
+- Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the default graph canvas slice.
 - SEC public company ticker/exchange enrichment for 112 market rows: 73 direct issuer matches plus 39 review-needed public-parent exposure leads, modeled as source-backed metadata rather than live financial data.
 - NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, five certification nodes, and standards-body-backed `certified_for` evidence.

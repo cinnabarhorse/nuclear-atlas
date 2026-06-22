@@ -1,4 +1,5 @@
 import CoreModels
+import GraphEngine
 import GraphStore
 import SwiftUI
 
@@ -111,6 +112,15 @@ struct SidebarView: View {
                         Text("State-owned").tag(PublicStatus.stateOwned)
                         Text("Subsidiary").tag(PublicStatus.subsidiary)
                     }
+                    Picker("Graph scale", selection: Binding(
+                        get: { model.filters.edgeLimit },
+                        set: { model.applyGraphEdgeLimit($0) }
+                    )) {
+                        ForEach(GraphEdgeLimit.allCases) { limit in
+                            Text(limit.displayName).tag(limit)
+                        }
+                    }
+                    .help("Choose how many matched graph edges to render")
 
                     DisclosureGroup("Confidence tiers") {
                         ForEach(ConfidenceTier.allCases, id: \.self) { tier in

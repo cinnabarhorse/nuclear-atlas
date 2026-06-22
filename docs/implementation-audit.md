@@ -16,7 +16,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Reactor project/design starter seed with Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, Kemmerer Unit 1/Natrium, named owner/operator/developer/participant context, and pathfinding coverage for Doosan, Aecon, TerraPower, and Bechtel project-design workflows.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Home coverage stats and a searchable Companies directory that expose full company, ticker-linked market coverage, evidence, and source counts separately from the visible graph subset.
-- Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and a capped default snapshot so the full public seed remains searchable without overloading the initial canvas.
+- Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and graph scale controls for Auto, 2k, 10k, and 25k matched-edge views so the full public seed can be explored beyond the initial canvas slice.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
 - Component taxonomy view.
@@ -31,7 +31,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, public seed coverage, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 

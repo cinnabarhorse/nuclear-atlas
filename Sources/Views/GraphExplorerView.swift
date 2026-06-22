@@ -36,6 +36,17 @@ struct GraphExplorerView: View {
             Label("\(model.graph.stats.edgeCount) edges", systemImage: "point.3.connected.trianglepath.dotted")
             Label("\(model.graph.stats.hiddenCount) hidden", systemImage: "eye.slash")
             Spacer()
+            Picker("Scale", selection: Binding(
+                get: { model.filters.edgeLimit },
+                set: { model.applyGraphEdgeLimit($0) }
+            )) {
+                ForEach(GraphEdgeLimit.allCases) { limit in
+                    Text(limit.displayName).tag(limit)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(width: 112)
+            .help("Choose how many matched graph edges to render")
             Menu {
                 ForEach(RelationshipPredicate.allCases, id: \.self) { predicate in
                     Toggle(predicate.displayName, isOn: Binding(

@@ -58,7 +58,7 @@ struct HomeDashboardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Current Graph")
                         .font(.headline)
-                    Text("Minimum confidence \(model.filters.minimumConfidence), inferred links \(model.filters.includeInferred ? "shown" : "hidden").")
+                    Text("Minimum confidence \(model.filters.minimumConfidence), inferred links \(model.filters.includeInferred ? "shown" : "hidden"), graph scale \(model.filters.edgeLimit.displayName).")
                         .foregroundStyle(.secondary)
                     Button {
                         model.selectedSection = .graph

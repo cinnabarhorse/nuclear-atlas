@@ -177,6 +177,11 @@ public final class AtlasAppModel: ObservableObject {
         }
     }
 
+    public func applyGraphEdgeLimit(_ edgeLimit: GraphEdgeLimit) {
+        filters.edgeLimit = edgeLimit
+        applyFilters()
+    }
+
     public func openSearchResult(_ result: AtlasSearchResult) {
         if let relationshipID = result.relationshipID {
             selectEdge(id: relationshipID)
@@ -433,7 +438,8 @@ public final class AtlasAppModel: ObservableObject {
                 minimumConfidence: filters.minimumConfidence,
                 confidenceTiers: filters.confidenceTiers,
                 includeInferred: filters.includeInferred,
-                predicates: filters.predicates
+                predicates: filters.predicates,
+                edgeLimit: filters.edgeLimit
             )
             graph = try database.loadGraph(filters: pathFilters)
             searchQuery = ""

@@ -2115,7 +2115,7 @@ private extension AtlasDatabase {
             || !filters.publicStatuses.isEmpty
             || !filters.predicates.isEmpty
             || filters.minimumConfidence > 30
-        let limit = hasFocus ? 2_000 : 450
+        let limit = filters.edgeLimit.resolvedLimit(hasFocus: hasFocus)
         guard edges.count > limit else { return (nodes, edges) }
 
         let selectedID = filters.selectedEntityID

@@ -29,6 +29,10 @@ public struct ForceLayoutEngine: Sendable {
     public func layout(nodes: [GraphNode], edges: [GraphEdge], selectedNodeID: String?, cachedPositions: [String: GraphPosition] = [:]) -> [GraphNode] {
         guard !nodes.isEmpty else { return [] }
 
+        if nodes.count > 1_600 || edges.count > 8_000 {
+            return largeGraphLayout(nodes: nodes, edges: edges, selectedNodeID: selectedNodeID, cachedPositions: cachedPositions)
+        }
+
         let sortedIDs = nodes.map(\.id).sorted()
         let indexByID = Dictionary(uniqueKeysWithValues: sortedIDs.enumerated().map { ($0.element, $0.offset) })
         var positions = Array(repeating: GraphPosition(x: 0, y: 0), count: sortedIDs.count)
@@ -135,6 +139,67 @@ public struct ForceLayoutEngine: Sendable {
             }
             copy.isSelected = node.id == selectedNodeID
             return copy
+        }
+    }
+
+    private func largeGraphLayout(nodes: [GraphNode], edges: [GraphEdge], selectedNodeID: String?, cachedPositions: [String: GraphPosition]) -> [GraphNode] {
+        let sortedIDs = nodes.map(\.id).sorted()
+        let indexByID = Dictionary(uniqueKeysWithValues: sortedIDs.enumerated().map { ($0.element, $0.offset) })
+        var degrees = Array(repeating: 0, count: sortedIDs.count)
+        for edge in edges {
+            if let source = indexByID[edge.sourceID] {
+                degrees[source] += 1
+            }
+            if let target = indexByID[edge.targetID] {
+                degrees[target] += 1
+            }
+        }
+
+        var rankByID: [String: Int] = [:]
+        for (rank, id) in sortedIDs.sorted(by: { lhs, rhs in
+            let lhsDegree = degrees[indexByID[lhs] ?? 0]
+            let rhsDegree = degrees[indexByID[rhs] ?? 0]
+            if lhs == selectedNodeID { return true }
+            if rhs == selectedNodeID { return false }
+            if lhsDegree != rhsDegree { return lhsDegree > rhsDegree }
+            return lhs < rhs
+        }).enumerated() {
+            rankByID[id] = rank
+        }
+
+        let goldenAngle = Double.pi * (3 - sqrt(5))
+        let maxRank = max(sortedIDs.count - 1, 1)
+        return nodes.map { node in
+            var copy = node
+            if let index = indexByID[node.id] {
+                copy.degree = degrees[index]
+            }
+            copy.isSelected = node.id == selectedNodeID
+            if node.id == selectedNodeID {
+                copy.position = GraphPosition(x: 0, y: 0)
+            } else if let cached = cachedPositions[node.id] {
+                copy.position = cached
+            } else {
+                let rank = rankByID[node.id] ?? maxRank
+                let normalizedRank = Double(rank + 1) / Double(maxRank + 1)
+                let radius = canvasRadius * (0.12 + 0.86 * sqrt(normalizedRank))
+                let angle = goldenAngle * Double(rank) + sectorAngle(for: node.type)
+                copy.position = GraphPosition(x: cos(angle) * radius, y: sin(angle) * radius)
+            }
+            return copy
+        }
+    }
+
+    private func sectorAngle(for type: EntityType) -> Double {
+        switch type {
+        case .company, .subsidiary, .facility, .security:
+            return 0
+        case .component:
+            return (Double.pi * 2) / 3
+        case .certification, .reactorProject, .reactorDesign:
+            return (Double.pi * 4) / 3
+        default:
+            return Double.pi
         }
     }
 }
