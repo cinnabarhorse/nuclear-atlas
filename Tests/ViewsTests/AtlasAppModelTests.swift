@@ -20,6 +20,22 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertEqual(model.relationshipLabel(relationship), "Atlas Forge Works supplies component Large forgings")
     }
 
+    func testTickerSecuritySelectionResolvesIssuerSummary() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        model.selectNode(id: "security:bwxt-listed-security")
+
+        let security = try XCTUnwrap(model.selectedEntity)
+        XCTAssertEqual(security.ticker, "BWXT")
+        let issuer = try XCTUnwrap(model.issuerSummary(for: security))
+        XCTAssertEqual(issuer.targetID, "company:bwx-technologies-inc")
+        XCTAssertEqual(issuer.targetLabel, "BWX Technologies, Inc.")
+        XCTAssertGreaterThanOrEqual(issuer.confidenceScore, 70)
+        XCTAssertGreaterThanOrEqual(issuer.evidenceCount, 1)
+    }
+
     func testPathfinderCanTargetComponentNodes() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)

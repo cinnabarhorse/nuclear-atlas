@@ -19,7 +19,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Home coverage stats and a searchable Companies directory that expose full company, ticker-linked market coverage, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and graph scale controls for Auto, 2k, 10k, and 25k matched-edge views so the full public seed can be explored beyond the initial canvas slice.
 - Edge inspector with confidence, evidence trail, and selected-relationship Markdown evidence-card export.
-- Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, evidence sorted by source strength, and selected-company Markdown research-card export.
+- Company profile with investor fields, parent/issuer linkage, compact ticker research trail, component exposure, certifications, partners, projects, source-backed relationship summaries, evidence sorted by source strength, and selected-company Markdown research-card export.
 - Component bottleneck lens that ranks categories by supplier scarcity, criticality terms, source strength, and public issuer exposure, with direct actions to focus the graph or filter the public-equity research list.
 - Component taxonomy view with search and graph-filter selection.
 - Regional exposure lens that ranks supplier-country concentrations by company count, component breadth, public issuer exposure, scarce critical categories, and evidence strength, with direct graph-filter actions.
@@ -27,7 +27,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
-- Relationship pathfinder with searchable endpoint controls and alternative BFS paths from entity starts to entity, component, certification, reactor project, or reactor design targets; path queries build a focused local graph from the selected endpoints instead of relying only on the currently filtered canvas.
+- Relationship pathfinder with searchable endpoint controls, source citations, evidence notes, and alternative BFS paths from entity starts to entity, component, certification, reactor project, or reactor design targets; path queries build a focused local graph from the selected endpoints instead of relying only on the currently filtered canvas.
 - Dedicated public-issuer research view filtered by public status, confidence, evidence, source quality, component exposure text, optional manually entered market-cap range, and regulator/certification/filing support, now ranked with deterministic research scores and source-signal labels; Home links to the full list instead of only exposing the top preview rows.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Source adapters for manual ASME/ANS local claim CSVs, NRC vendor inspection CSV metadata, local SEC EDGAR company ticker JSON metadata, and saved HTML/PDF/text source metadata; NRC inspection report metadata and SEC market exposure rows are seeded as curated public facts, not automatically crawled.

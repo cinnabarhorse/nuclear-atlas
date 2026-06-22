@@ -5,6 +5,8 @@ import SwiftUI
 struct CompanyProfileView: View {
     var entity: Entity
     var relationships: [RelationshipSummary] = []
+    var parentName: String?
+    var showsRelationshipSections = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,16 +27,7 @@ struct CompanyProfileView: View {
                     .foregroundStyle(.secondary)
             }
 
-            InfoGrid(rows: [
-                ("Type", entity.entityType.displayName.capitalized),
-                ("Country", entity.countryCode ?? "Unknown"),
-                ("Ticker", entity.ticker ?? "None"),
-                ("Exchange", entity.exchange ?? "None"),
-                ("Manual market cap", AtlasFormatters.marketCap(entity.manualMarketCapUSD)),
-                ("Bottleneck", entity.bottleneckScore.map(String.init) ?? "Unknown"),
-                ("Evidence", entity.evidenceStrength.map(String.init) ?? "Unknown"),
-                ("Criticality", entity.componentCriticality.map(String.init) ?? "Unknown")
-            ])
+            InfoGrid(rows: infoRows)
 
             if let note = entity.nuclearExposureNote {
                 LabeledContent("Exposure") {
@@ -47,19 +40,35 @@ struct CompanyProfileView: View {
                 }
             }
 
-            if !components.isEmpty {
-                ProfileSection(title: "Components and Services", items: components)
-            }
-            if !certifications.isEmpty {
-                ProfileSection(title: "Certifications", items: certifications)
-            }
-            if !partners.isEmpty {
-                ProfileSection(title: "Known Partners and Customers", items: partners)
-            }
-            if !projects.isEmpty {
-                ProfileSection(title: "Mentioned Projects", items: projects)
+            if showsRelationshipSections {
+                if !components.isEmpty {
+                    ProfileSection(title: "Components and Services", items: components)
+                }
+                if !certifications.isEmpty {
+                    ProfileSection(title: "Certifications", items: certifications)
+                }
+                if !partners.isEmpty {
+                    ProfileSection(title: "Known Partners and Customers", items: partners)
+                }
+                if !projects.isEmpty {
+                    ProfileSection(title: "Mentioned Projects", items: projects)
+                }
             }
         }
+    }
+
+    private var infoRows: [(String, String)] {
+        [
+            ("Type", entity.entityType.displayName.capitalized),
+            ("Country", entity.countryCode ?? "Unknown"),
+            ("Ticker", entity.ticker ?? "None"),
+            ("Exchange", entity.exchange ?? "None"),
+            ("Parent / issuer", parentName ?? "None"),
+            ("Manual market cap", AtlasFormatters.marketCap(entity.manualMarketCapUSD)),
+            ("Bottleneck", entity.bottleneckScore.map(String.init) ?? "Unknown"),
+            ("Evidence", entity.evidenceStrength.map(String.init) ?? "Unknown"),
+            ("Criticality", entity.componentCriticality.map(String.init) ?? "Unknown")
+        ]
     }
 
     private var components: [String] {

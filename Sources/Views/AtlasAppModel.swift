@@ -630,6 +630,19 @@ public final class AtlasAppModel: ObservableObject {
         return "\(subject) \(relationship.predicate.displayName) \(target)"
     }
 
+    public func parentEntity(for entity: Entity) -> Entity? {
+        entity.parentEntityID.flatMap { parentID in
+            allEntities.first { $0.id == parentID }
+        }
+    }
+
+    public func issuerSummary(for entity: Entity) -> RelationshipSummary? {
+        guard entity.entityType == .security else { return nil }
+        return selectedEntityRelationships.first { summary in
+            !summary.isOutgoing && summary.targetKind == .company && summary.predicate == .mentions
+        }
+    }
+
     public func validationErrors(for draft: ClaimDraft) -> [String] {
         AtlasDatabase.validationErrors(for: draft)
     }
