@@ -26,6 +26,8 @@ Do not contribute paid, private, leaked, restricted, or export-controlled inform
 - [ ] No investment recommendation, price target, or buy/sell language was added.
 - [ ] New structured data rows are compatible with `data/schemas/open-nuclear-supply-v0.schema.json`.
 
+Use `.github/PULL_REQUEST_TEMPLATE.md` for GitHub PRs and `data/templates/claim_drafts_template.csv` when preparing local claim imports. See `docs/source-quality-guide.md` for source hierarchy and evidence rules.
+
 ## License split
 
 Application source code is MIT licensed. Contributor-created structured facts and metadata are intended for CC BY 4.0 attribution. Do not copy text or source documents into the repo unless redistribution is clearly allowed.

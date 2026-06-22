@@ -65,6 +65,7 @@ Only public, redistributable, source-backed metadata belongs in this repository.
 - Inferred relationships must use `likely_related_to` and should be hidden by default.
 
 Application code is MIT licensed. Hand-created structured public facts and metadata are intended for CC BY 4.0 contribution, documented in [docs/contribution-guide.md](docs/contribution-guide.md).
+Source quality rules are documented in [docs/source-quality-guide.md](docs/source-quality-guide.md), and a reusable CSV claim template lives at [data/templates/claim_drafts_template.csv](data/templates/claim_drafts_template.csv).
 
 ## Import format
 
@@ -90,6 +91,7 @@ Sources/Scoring          confidence and source quality scoring
 Sources/Views            SwiftUI screens and graph canvas
 Sources/Utilities        deterministic IDs, URL normalization, CSV parsing, date parsing
 Tests                    unit and integration tests
-data                     demo package, schemas, dictionaries
+data                     demo package, schemas, dictionaries, import templates
 docs                     product spec, technical spec, data model, source policy, scoring, audit, contribution guide
+.github                  pull request template
 ```

@@ -24,3 +24,5 @@ Excluded source categories:
 v0.1 supports local CSV and JSON files. NRC, SEC EDGAR, ASME, and ANS adapters are present as explicit interfaces or local-file stubs, but automated scraping is intentionally out of scope.
 
 Source records should include title, source type, publisher, author when known, publication date when known, access date, URL or accession number, license note, and trust level.
+
+Detailed source hierarchy and evidence handling rules live in [source-quality-guide.md](source-quality-guide.md).
