@@ -57,6 +57,39 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(path.minimumConfidence, 90)
     }
 
+    func testPathfinderCanTraceAdvancedProjectDesigns() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertTrue(model.pathTargetOptions.contains { option in
+            option.id == "reactor_design:bwrx-300" && option.kind == .reactorDesign
+        })
+        XCTAssertTrue(model.pathTargetOptions.contains { option in
+            option.id == "reactor_design:natrium" && option.kind == .reactorDesign
+        })
+
+        model.pathStartID = "company:aecon"
+        model.pathEndID = "reactor_design:bwrx-300"
+        model.findPath()
+
+        let bwrxPath = try XCTUnwrap(model.pathResults.first)
+        XCTAssertEqual(bwrxPath.nodeIDs.first, "company:aecon")
+        XCTAssertEqual(bwrxPath.nodeIDs.last, "reactor_design:bwrx-300")
+        XCTAssertTrue(bwrxPath.nodeIDs.contains("reactor_project:darlington-smr"))
+        XCTAssertGreaterThanOrEqual(bwrxPath.minimumConfidence, 88)
+
+        model.pathStartID = "company:terrapower-llc"
+        model.pathEndID = "reactor_design:natrium"
+        model.findPath()
+
+        let natriumPath = try XCTUnwrap(model.pathResults.first)
+        XCTAssertEqual(natriumPath.nodeIDs.first, "company:terrapower-llc")
+        XCTAssertEqual(natriumPath.nodeIDs.last, "reactor_design:natrium")
+        XCTAssertTrue(natriumPath.nodeIDs.contains("reactor_project:kemmerer-unit-1"))
+        XCTAssertGreaterThanOrEqual(natriumPath.minimumConfidence, 95)
+    }
+
     func testPublicEquityMarketCapFilterAndWatchlistContext() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)

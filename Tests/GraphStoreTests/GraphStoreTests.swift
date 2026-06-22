@@ -72,7 +72,13 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertNotNil(try database.entity(id: "company:doosan-enerbility"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-3"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-4"))
+        XCTAssertNotNil(try database.entity(id: "reactor_project:sizewell-c"))
+        XCTAssertNotNil(try database.entity(id: "reactor_project:darlington-smr"))
+        XCTAssertNotNil(try database.entity(id: "reactor_project:kemmerer-unit-1"))
         XCTAssertNotNil(try database.entity(id: "reactor_design:ap1000"))
+        XCTAssertNotNil(try database.entity(id: "reactor_design:epr"))
+        XCTAssertNotNil(try database.entity(id: "reactor_design:bwrx-300"))
+        XCTAssertNotNil(try database.entity(id: "reactor_design:natrium"))
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
@@ -103,6 +109,12 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(projectSearch.contains { $0.entityID == "reactor_design:ap1000" })
         let vogtleSearch = try database.searchCatalog("Vogtle Unit 3")
         XCTAssertTrue(vogtleSearch.contains { $0.entityID == "reactor_project:vogtle-unit-3" })
+        let bwrxSearch = try database.searchCatalog("BWRX-300")
+        XCTAssertTrue(bwrxSearch.contains { $0.entityID == "reactor_design:bwrx-300" })
+        let darlingtonSearch = try database.searchCatalog("Darlington SMR")
+        XCTAssertTrue(darlingtonSearch.contains { $0.entityID == "reactor_project:darlington-smr" })
+        let natriumSearch = try database.searchCatalog("Natrium")
+        XCTAssertTrue(natriumSearch.contains { $0.entityID == "reactor_design:natrium" })
         let nrcSearch = try database.searchCatalog("ML23331A790")
         XCTAssertTrue(nrcSearch.contains { $0.relationshipID == "rel:nrc-vendor-inspection:ml23331a790" })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
@@ -157,10 +169,15 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(asmeCertificates.contains("company:westinghouse-electric-company-llc,Westinghouse Electric Company LLC,Westinghouse Electric Company LLC,USA,certification:asme-n,N,Nuclear Components,N-1149"))
         XCTAssertTrue(asmeCertificates.contains("company:curtiss-wright,Curtiss-Wright,Curtiss-Wright Flow Control Corporation,USA,certification:asme-nv,NV,Nuclear Safety Relief Valves,N-1949"))
         XCTAssertTrue(asmeCertificates.contains("https://caconnect.asme.org/directory"))
-        XCTAssertGreaterThanOrEqual(reactorProjectRelationships.split(whereSeparator: \.isNewline).count, 15)
+        XCTAssertGreaterThanOrEqual(reactorProjectRelationships.split(whereSeparator: \.isNewline).count, 26)
         XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:vogtle-unit-3,Vogtle Unit 3,uses_reactor_design,reactor_design:ap1000"))
         XCTAssertTrue(reactorProjectRelationships.contains("company:doosan-enerbility,Doosan Enerbility,participates_in_project,reactor_project:vogtle-unit-3"))
+        XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:darlington-smr,Darlington SMR,uses_reactor_design,reactor_design:bwrx-300"))
+        XCTAssertTrue(reactorProjectRelationships.contains("company:aecon,AECON,participates_in_project,reactor_project:darlington-smr"))
+        XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:kemmerer-unit-1,Kemmerer Unit 1,uses_reactor_design,reactor_design:natrium"))
+        XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:sizewell-c,Sizewell C,uses_reactor_design,reactor_design:epr"))
         XCTAssertTrue(reactorProjectRelationships.contains("https://www.energy.gov/edf/vogtle"))
+        XCTAssertTrue(reactorProjectRelationships.contains("https://www.opg.com/projects-services/projects/nuclear/smr/darlington-smr"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
@@ -338,6 +355,12 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(doosanSummaries.contains { summary in
             summary.predicate == .participatesInProject
                 && summary.targetID == "reactor_project:vogtle-unit-3"
+                && summary.confidenceScore == 90
+        })
+        let geHitachiSummaries = try database.relationshipSummaries(entityID: "company:ge-hitachi-nuclear-energy")
+        XCTAssertTrue(geHitachiSummaries.contains { summary in
+            summary.predicate == .participatesInProject
+                && summary.targetID == "reactor_project:darlington-smr"
                 && summary.confidenceScore == 90
         })
         let thermoSummaries = try database.relationshipSummaries(entityID: "company:thermo-fisher-scientific")

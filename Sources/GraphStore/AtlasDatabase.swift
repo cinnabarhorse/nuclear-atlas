@@ -1492,7 +1492,10 @@ private extension AtlasDatabase {
             WHERE (id LIKE 'source:doe:%'
                 OR id LIKE 'source:southern-nuclear:%'
                 OR id LIKE 'source:georgia-power:%'
-                OR id LIKE 'source:bechtel:%')
+                OR id LIKE 'source:bechtel:%'
+                OR id LIKE 'source:sizewell-c:%'
+                OR id LIKE 'source:opg:%'
+                OR id LIKE 'source:terrapower:%')
               AND NOT EXISTS (
                   SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
               )

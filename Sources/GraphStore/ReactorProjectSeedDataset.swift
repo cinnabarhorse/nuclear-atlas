@@ -28,6 +28,42 @@ struct ReactorProjectSeedDataset {
                 openQuestions: "Which public filings or project documents name current AP1000 component suppliers?"
             ),
             Entity(
+                id: "reactor_design:epr",
+                canonicalName: "EPR",
+                entityType: .reactorDesign,
+                countryCode: "FR",
+                description: "European Pressurized Reactor design used as a project/design anchor for Sizewell C.",
+                nuclearExposureNote: "Reactor-design node for tracing EPR project participants; not a revenue or investment signal by itself.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Useful anchor for EPR supply-chain and project exposure research paths.",
+                openQuestions: "Which public documents identify Sizewell C sub-tier suppliers and component scopes?"
+            ),
+            Entity(
+                id: "reactor_design:bwrx-300",
+                canonicalName: "BWRX-300",
+                entityType: .reactorDesign,
+                countryCode: "US",
+                description: "GE Hitachi small modular reactor design used as a project/design anchor for Darlington SMR.",
+                nuclearExposureNote: "Reactor-design node for tracing SMR project participants; not a revenue or investment signal by itself.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Useful anchor for BWRX-300 supply-chain and project exposure research paths.",
+                openQuestions: "Which public documents identify BWRX-300 component suppliers and module fabrication scopes?"
+            ),
+            Entity(
+                id: "reactor_design:natrium",
+                canonicalName: "Natrium",
+                entityType: .reactorDesign,
+                countryCode: "US",
+                description: "TerraPower advanced reactor design used as a project/design anchor for Kemmerer Unit 1.",
+                nuclearExposureNote: "Reactor-design node for tracing Natrium project participants; not a revenue or investment signal by itself.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Useful anchor for Natrium supply-chain and project exposure research paths.",
+                openQuestions: "Which public documents identify Natrium component suppliers and licensed scope boundaries?"
+            ),
+            Entity(
                 id: "reactor_project:vogtle-unit-3",
                 canonicalName: "Vogtle Unit 3",
                 entityType: .reactorProject,
@@ -50,6 +86,42 @@ struct ReactorProjectSeedDataset {
                 componentCriticality: 85,
                 investabilityNote: "Project node helps connect suppliers, owners, operators, and reactor design evidence.",
                 openQuestions: "Which suppliers beyond the starter relationships have public project-specific evidence?"
+            ),
+            Entity(
+                id: "reactor_project:sizewell-c",
+                canonicalName: "Sizewell C",
+                entityType: .reactorProject,
+                countryCode: "GBR",
+                description: "United Kingdom new nuclear project using two EPR units.",
+                nuclearExposureNote: "Named reactor-project anchor for source-backed EPR project relationships.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Project node helps connect developers, shareholders, and reactor design evidence.",
+                openQuestions: "Which public documents identify Sizewell C package awards and named suppliers?"
+            ),
+            Entity(
+                id: "reactor_project:darlington-smr",
+                canonicalName: "Darlington SMR",
+                entityType: .reactorProject,
+                countryCode: "CAN",
+                description: "Ontario Power Generation small modular reactor project at Darlington using BWRX-300 technology.",
+                nuclearExposureNote: "Named reactor-project anchor for source-backed BWRX-300 project relationships.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Project node helps connect developers, constructors, and reactor design evidence.",
+                openQuestions: "Which public documents identify Darlington SMR sub-tier suppliers and fabrication scopes?"
+            ),
+            Entity(
+                id: "reactor_project:kemmerer-unit-1",
+                canonicalName: "Kemmerer Unit 1",
+                entityType: .reactorProject,
+                countryCode: "US",
+                description: "Wyoming Natrium demonstration project associated with TerraPower.",
+                nuclearExposureNote: "Named reactor-project anchor for source-backed Natrium project relationships.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Project node helps connect advanced-reactor developer and EPC evidence.",
+                openQuestions: "Which public documents identify Kemmerer Unit 1 equipment suppliers and licensed safety-related scopes?"
             ),
             Entity(
                 id: "company:southern-company",
@@ -126,6 +198,85 @@ struct ReactorProjectSeedDataset {
                 evidenceStrength: 80,
                 investabilityNote: "Useful non-public project participant for mapping adjacent public suppliers.",
                 openQuestions: "Which subcontractors or public suppliers are named in source-backed Vogtle construction evidence?"
+            ),
+            Entity(
+                id: "company:sizewell-c-ltd",
+                canonicalName: "Sizewell C Ltd.",
+                entityType: .company,
+                countryCode: "GBR",
+                description: "Named project company for Sizewell C.",
+                nuclearExposureNote: "Project developer context for Sizewell C research.",
+                evidenceStrength: 80,
+                investabilityNote: "Project-company node helps separate project ownership from reactor design evidence.",
+                openQuestions: "Which shareholder and contract disclosures connect Sizewell C Ltd. to investable public companies?"
+            ),
+            Entity(
+                id: "company:edf",
+                canonicalName: "EDF",
+                entityType: .company,
+                countryCode: "FR",
+                description: "Named in public Sizewell C project evidence.",
+                nuclearExposureNote: "Project participant context for EPR research.",
+                evidenceStrength: 80,
+                investabilityNote: "Project participant node for mapping EPR exposure context only.",
+                openQuestions: "Which public disclosures connect EDF's project role to specific suppliers and contractors?"
+            ),
+            Entity(
+                id: "company:centrica",
+                canonicalName: "Centrica",
+                entityType: .company,
+                countryCode: "GBR",
+                description: "Named in public Sizewell C investment evidence.",
+                nuclearExposureNote: "Project shareholder context for Sizewell C research.",
+                evidenceStrength: 80,
+                investabilityNote: "Project participant node for exposure research only; no valuation or recommendation is implied.",
+                openQuestions: "Which public filings quantify Sizewell C exposure relative to the broader company?"
+            ),
+            Entity(
+                id: "company:ontario-power-generation",
+                canonicalName: "Ontario Power Generation",
+                entityType: .company,
+                countryCode: "CAN",
+                description: "Named in public Darlington SMR project evidence.",
+                nuclearExposureNote: "Project-owner/developer context for Darlington SMR research.",
+                evidenceStrength: 85,
+                investabilityNote: "Project participant node for mapping Canadian SMR supply-chain context.",
+                openQuestions: "Which public documents identify supplier packages beyond the starter project evidence?"
+            ),
+            Entity(
+                id: "company:ge-hitachi-nuclear-energy",
+                canonicalName: "GE Hitachi Nuclear Energy",
+                entityType: .company,
+                countryCode: "US",
+                description: "Named in public Darlington SMR and NRC vendor-inspection evidence.",
+                nuclearExposureNote: "BWRX-300 technology participant and regulator-inspected vendor context.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Private/joint-venture project node useful for tracing adjacent public suppliers.",
+                openQuestions: "Which public documents connect GE Hitachi project roles to specific sub-tier suppliers?"
+            ),
+            Entity(
+                id: "company:aecon",
+                canonicalName: "AECON",
+                entityType: .company,
+                countryCode: "CAN",
+                description: "Named in public Darlington SMR project evidence and ANS supplier-directory metadata.",
+                nuclearExposureNote: "Project construction participant context plus directory-listed capability evidence.",
+                evidenceStrength: 80,
+                investabilityNote: "Project participant node for exposure research only; no valuation or recommendation is implied.",
+                openQuestions: "Which public filings quantify nuclear project exposure relative to the broader company?"
+            ),
+            Entity(
+                id: "company:terrapower-llc",
+                canonicalName: "TerraPower, LLC",
+                entityType: .company,
+                countryCode: "US",
+                description: "Named in public Natrium/Kemmerer project evidence plus NRC and ASME source metadata.",
+                nuclearExposureNote: "Advanced-reactor developer context for Natrium supply-chain research.",
+                evidenceStrength: 85,
+                componentCriticality: 85,
+                investabilityNote: "Private-company project node useful for tracing adjacent suppliers and quality signals.",
+                openQuestions: "Which public documents identify Kemmerer Unit 1 equipment suppliers and safety-related scopes?"
             )
         ]
 
@@ -242,6 +393,56 @@ private let sourceDefinitions: [ReactorProjectSourceDefinition] = [
         urlString: "https://www.bechtel.com/projects/vogtle-units-3-and-4",
         licenseNote: "Public company project page metadata; source document is not bundled.",
         trustLevel: 70
+    ),
+    .init(
+        id: "source:sizewell-c:project-overview",
+        title: "Sizewell C project overview",
+        sourceType: .companyWebsite,
+        publisher: "Sizewell C",
+        publicationDateString: nil,
+        urlString: "https://www.sizewellc.com",
+        licenseNote: "Public project website metadata; source document is not bundled.",
+        trustLevel: 72
+    ),
+    .init(
+        id: "source:sizewell-c:final-investment-decision",
+        title: "Sizewell C final investment decision announcement",
+        sourceType: .pressRelease,
+        publisher: "Sizewell C",
+        publicationDateString: "2025-07-22",
+        urlString: "https://www.sizewellc.com/news-views/final-investment-decision-reached-for-sizewell-c-the-biggest-british-clean-energy-project-in-a-generation",
+        licenseNote: "Public project announcement metadata; source document is not bundled.",
+        trustLevel: 72
+    ),
+    .init(
+        id: "source:opg:darlington-smr",
+        title: "Ontario Power Generation: Darlington SMR",
+        sourceType: .companyWebsite,
+        publisher: "Ontario Power Generation",
+        publicationDateString: nil,
+        urlString: "https://www.opg.com/projects-services/projects/nuclear/smr/darlington-smr",
+        licenseNote: "Public utility project page metadata; source document is not bundled.",
+        trustLevel: 78
+    ),
+    .init(
+        id: "source:terrapower:kemmerer-construction",
+        title: "TerraPower announces construction start for Kemmerer Unit 1",
+        sourceType: .pressRelease,
+        publisher: "TerraPower",
+        publicationDateString: "2024-06-10",
+        urlString: "https://www.terrapower.com/TerraPower-Commences-Construction-on-Americas-First-Utility-Scale-Advanced-Nuclear-Power-Plant",
+        licenseNote: "Public company announcement metadata; source document is not bundled.",
+        trustLevel: 78
+    ),
+    .init(
+        id: "source:bechtel:natrium-project",
+        title: "Bechtel project page: Natrium Advanced Reactor Demonstration Project",
+        sourceType: .companyWebsite,
+        publisher: "Bechtel",
+        publicationDateString: nil,
+        urlString: "https://www.bechtel.com/projects/natrium-advanced-reactor-demonstration-project",
+        licenseNote: "Public company project page metadata; source document is not bundled.",
+        trustLevel: 70
     )
 ]
 
@@ -273,5 +474,16 @@ private let relationshipDefinitions: [ReactorProjectRelationshipSeed] = [
     .init(id: "rel:reactor-project:westinghouse-vogtle-unit-3", subjectEntityID: "company:westinghouse-electric-co-llc", predicate: .participatesInProject, objectEntityID: "reactor_project:vogtle-unit-3", sourceID: "source:georgia-power:vogtle-unit-3-rpv", evidenceType: .pressRelease, confidenceScore: 88, firstSeenDateString: "2016-11-30", lastSeenDateString: "2016-11-30", sectionTitle: "Project construction context", evidenceSummary: "Georgia Power press-release metadata names Westinghouse in the Vogtle Unit 3 project construction context."),
     .init(id: "rel:reactor-project:westinghouse-ap1000", subjectEntityID: "company:westinghouse-electric-co-llc", predicate: .participatesInProject, objectEntityID: "reactor_design:ap1000", sourceID: "source:doe:vogtle-project", evidenceType: .genericArticle, confidenceScore: 88, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "AP1000 design context", evidenceSummary: "DOE project metadata identifies Vogtle Units 3 and 4 as AP1000 projects, providing source-backed AP1000 design context for Westinghouse research."),
     .init(id: "rel:reactor-project:southern-company-owns-georgia-power", subjectEntityID: "company:southern-company", predicate: .owns, objectEntityID: "subsidiary:georgia-power", sourceID: "source:georgia-power:vogtle-unit-4-rpv", evidenceType: .pressRelease, confidenceScore: 85, firstSeenDateString: "2018-03-21", lastSeenDateString: "2018-03-21", sectionTitle: "Parent company context", evidenceSummary: "Georgia Power press-release metadata identifies Georgia Power as a Southern Company subsidiary."),
-    .init(id: "rel:reactor-project:southern-company-owns-southern-nuclear", subjectEntityID: "company:southern-company", predicate: .owns, objectEntityID: "subsidiary:southern-nuclear", sourceID: "source:southern-nuclear:plant-vogtle", evidenceType: .companyWebsite, confidenceScore: 85, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Parent company context", evidenceSummary: "Southern Nuclear public plant metadata provides Southern Nuclear project/operator context within the Southern Company plant ecosystem.")
+    .init(id: "rel:reactor-project:southern-company-owns-southern-nuclear", subjectEntityID: "company:southern-company", predicate: .owns, objectEntityID: "subsidiary:southern-nuclear", sourceID: "source:southern-nuclear:plant-vogtle", evidenceType: .companyWebsite, confidenceScore: 85, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Parent company context", evidenceSummary: "Southern Nuclear public plant metadata provides Southern Nuclear project/operator context within the Southern Company plant ecosystem."),
+    .init(id: "rel:reactor-project:sizewell-c:uses-epr", subjectEntityID: "reactor_project:sizewell-c", predicate: .usesReactorDesign, objectEntityID: "reactor_design:epr", sourceID: "source:sizewell-c:project-overview", evidenceType: .companyWebsite, confidenceScore: 90, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Project technology", evidenceSummary: "Sizewell C public project metadata identifies the project as using two EPR units."),
+    .init(id: "rel:reactor-project:sizewell-c-ltd-sizewell-c", subjectEntityID: "company:sizewell-c-ltd", predicate: .participatesInProject, objectEntityID: "reactor_project:sizewell-c", sourceID: "source:sizewell-c:project-overview", evidenceType: .companyWebsite, confidenceScore: 88, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Project company", evidenceSummary: "Sizewell C public project metadata identifies Sizewell C Ltd. with the Sizewell C project."),
+    .init(id: "rel:reactor-project:edf-sizewell-c", subjectEntityID: "company:edf", predicate: .participatesInProject, objectEntityID: "reactor_project:sizewell-c", sourceID: "source:sizewell-c:final-investment-decision", evidenceType: .pressRelease, confidenceScore: 88, firstSeenDateString: "2025-07-22", lastSeenDateString: "2025-07-22", sectionTitle: "Project shareholders", evidenceSummary: "Sizewell C final-investment-decision metadata names EDF among project shareholders."),
+    .init(id: "rel:reactor-project:centrica-sizewell-c", subjectEntityID: "company:centrica", predicate: .participatesInProject, objectEntityID: "reactor_project:sizewell-c", sourceID: "source:sizewell-c:final-investment-decision", evidenceType: .pressRelease, confidenceScore: 88, firstSeenDateString: "2025-07-22", lastSeenDateString: "2025-07-22", sectionTitle: "Project shareholders", evidenceSummary: "Sizewell C final-investment-decision metadata names Centrica among project shareholders."),
+    .init(id: "rel:reactor-project:darlington-smr:uses-bwrx-300", subjectEntityID: "reactor_project:darlington-smr", predicate: .usesReactorDesign, objectEntityID: "reactor_design:bwrx-300", sourceID: "source:opg:darlington-smr", evidenceType: .companyWebsite, confidenceScore: 95, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Project technology", evidenceSummary: "Ontario Power Generation public project metadata identifies Darlington SMR as a BWRX-300 project."),
+    .init(id: "rel:reactor-project:opg-darlington-smr", subjectEntityID: "company:ontario-power-generation", predicate: .participatesInProject, objectEntityID: "reactor_project:darlington-smr", sourceID: "source:opg:darlington-smr", evidenceType: .companyWebsite, confidenceScore: 90, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Project owner context", evidenceSummary: "Ontario Power Generation public project metadata identifies OPG with the Darlington SMR project."),
+    .init(id: "rel:reactor-project:ge-hitachi-darlington-smr", subjectEntityID: "company:ge-hitachi-nuclear-energy", predicate: .participatesInProject, objectEntityID: "reactor_project:darlington-smr", sourceID: "source:opg:darlington-smr", evidenceType: .companyWebsite, confidenceScore: 90, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Technology participant", evidenceSummary: "Ontario Power Generation public project metadata identifies GE Hitachi Nuclear Energy with the Darlington SMR technology context."),
+    .init(id: "rel:reactor-project:aecon-darlington-smr", subjectEntityID: "company:aecon", predicate: .participatesInProject, objectEntityID: "reactor_project:darlington-smr", sourceID: "source:opg:darlington-smr", evidenceType: .companyWebsite, confidenceScore: 88, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "Construction participant", evidenceSummary: "Ontario Power Generation public project metadata identifies Aecon with the Darlington SMR project context."),
+    .init(id: "rel:reactor-project:kemmerer-unit-1:uses-natrium", subjectEntityID: "reactor_project:kemmerer-unit-1", predicate: .usesReactorDesign, objectEntityID: "reactor_design:natrium", sourceID: "source:terrapower:kemmerer-construction", evidenceType: .pressRelease, confidenceScore: 95, firstSeenDateString: "2024-06-10", lastSeenDateString: "2024-06-10", sectionTitle: "Project technology", evidenceSummary: "TerraPower public announcement metadata identifies Kemmerer Unit 1 as a Natrium project."),
+    .init(id: "rel:reactor-project:terrapower-kemmerer-unit-1", subjectEntityID: "company:terrapower-llc", predicate: .participatesInProject, objectEntityID: "reactor_project:kemmerer-unit-1", sourceID: "source:terrapower:kemmerer-construction", evidenceType: .pressRelease, confidenceScore: 95, firstSeenDateString: "2024-06-10", lastSeenDateString: "2024-06-10", sectionTitle: "Project developer", evidenceSummary: "TerraPower public announcement metadata identifies the company with the Kemmerer Unit 1 Natrium project."),
+    .init(id: "rel:reactor-project:bechtel-kemmerer-unit-1", subjectEntityID: "company:bechtel", predicate: .participatesInProject, objectEntityID: "reactor_project:kemmerer-unit-1", sourceID: "source:bechtel:natrium-project", evidenceType: .companyWebsite, confidenceScore: 88, firstSeenDateString: nil, lastSeenDateString: nil, sectionTitle: "EPC participant", evidenceSummary: "Bechtel public project metadata identifies the company with the Natrium Advanced Reactor Demonstration Project.")
 ]
