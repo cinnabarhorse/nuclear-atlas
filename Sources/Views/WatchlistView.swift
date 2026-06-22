@@ -29,6 +29,19 @@ struct WatchlistView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    if let context = model.watchlistContext[detail.entity.id] {
+                        if !context.keyComponents.isEmpty {
+                            Label(context.keyComponents.prefix(3).joined(separator: ", "), systemImage: "shippingbox")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let evidence = context.recentEvidence.first {
+                            Label(evidence.source.title, systemImage: "doc.text.magnifyingglass")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
                     HStack {
                         ForEach(detail.item.userTags, id: \.self) { tag in
                             Text(tag)

@@ -15,6 +15,7 @@ public struct Entity: Identifiable, Codable, Hashable, Sendable {
     public var bottleneckScore: Int?
     public var evidenceStrength: Int?
     public var componentCriticality: Int?
+    public var manualMarketCapUSD: Int?
     public var investabilityNote: String?
     public var openQuestions: String?
 
@@ -33,6 +34,7 @@ public struct Entity: Identifiable, Codable, Hashable, Sendable {
         bottleneckScore: Int? = nil,
         evidenceStrength: Int? = nil,
         componentCriticality: Int? = nil,
+        manualMarketCapUSD: Int? = nil,
         investabilityNote: String? = nil,
         openQuestions: String? = nil
     ) {
@@ -50,6 +52,7 @@ public struct Entity: Identifiable, Codable, Hashable, Sendable {
         self.bottleneckScore = bottleneckScore
         self.evidenceStrength = evidenceStrength
         self.componentCriticality = componentCriticality
+        self.manualMarketCapUSD = manualMarketCapUSD
         self.investabilityNote = investabilityNote
         self.openQuestions = openQuestions
     }

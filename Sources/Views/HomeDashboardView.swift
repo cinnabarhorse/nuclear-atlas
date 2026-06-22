@@ -65,6 +65,22 @@ private struct PublicEquityResearchSection: View {
             Text("Public Equities to Research")
                 .font(.headline)
 
+            HStack(spacing: 8) {
+                TextField("Min $M", text: $model.publicEquityMinimumMarketCapMillions)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 92)
+                    .onSubmit(model.applyPublicEquityFilters)
+                TextField("Max $M", text: $model.publicEquityMaximumMarketCapMillions)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 92)
+                    .onSubmit(model.applyPublicEquityFilters)
+                Button {
+                    model.applyPublicEquityFilters()
+                } label: {
+                    Label("Apply", systemImage: "line.3.horizontal.decrease.circle")
+                }
+            }
+
             if model.publicEquityCandidates.isEmpty {
                 Text("No public companies match the current confidence filter.")
                     .foregroundStyle(.secondary)
@@ -86,6 +102,12 @@ private struct PublicEquityResearchSection: View {
                                             .background(.quaternary)
                                             .clipShape(RoundedRectangle(cornerRadius: 5))
                                     }
+                                    Text(AtlasFormatters.marketCap(candidate.entity.manualMarketCapUSD))
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(.quaternary)
+                                        .clipShape(RoundedRectangle(cornerRadius: 5))
                                 }
                                 if !candidate.componentNames.isEmpty {
                                     Text(candidate.componentNames.prefix(4).joined(separator: ", "))

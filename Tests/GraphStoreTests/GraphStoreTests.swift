@@ -23,6 +23,21 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
+    func testDemoSeedRefreshesMigratedInvestorMetadata() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+        try database.dbQueue.write { db in
+            try db.execute(
+                sql: "UPDATE entities SET manual_market_cap_usd = NULL WHERE id = ?",
+                arguments: ["company:atlas-forge-works"]
+            )
+        }
+
+        try database.seedDemoIfNeeded()
+
+        XCTAssertEqual(try database.entity(id: "company:atlas-forge-works")?.manualMarketCapUSD, 2_400_000_000)
+    }
+
     func testStoreValidationCatchesDataPolicyViolations() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()
@@ -142,8 +157,20 @@ final class GraphStoreTests: XCTestCase {
         let candidates = try database.publicEquityCandidates(minimumConfidence: 50)
         let atlas = try XCTUnwrap(candidates.first { $0.entity.id == "company:atlas-forge-works" })
         XCTAssertEqual(atlas.entity.ticker, "AFW")
+        XCTAssertEqual(atlas.entity.manualMarketCapUSD, 2_400_000_000)
         XCTAssertTrue(atlas.componentNames.contains("Large forgings"))
         XCTAssertGreaterThanOrEqual(atlas.evidenceCount, 1)
+
+        let largeCaps = try database.publicEquityCandidates(minimumConfidence: 50, minimumManualMarketCapUSD: 2_000_000_000)
+        XCTAssertTrue(largeCaps.contains { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertFalse(largeCaps.contains { $0.entity.id == "company:northstar-utility" })
+
+        let smallerCaps = try database.publicEquityCandidates(minimumConfidence: 50, maximumManualMarketCapUSD: 1_000_000_000)
+        XCTAssertTrue(smallerCaps.contains { $0.entity.id == "company:northstar-utility" })
+        XCTAssertFalse(smallerCaps.contains { $0.entity.id == "company:atlas-forge-works" })
+
+        let recentEvidence = try database.recentEvidence(entityID: "company:atlas-forge-works", limit: 2)
+        XCTAssertTrue(recentEvidence.contains { $0.source.id == "source:demo:synthetic-not-public-fact" })
     }
 
     func testGraphFiltersByCountryAndConfidenceTier() throws {

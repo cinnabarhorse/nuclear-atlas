@@ -258,7 +258,15 @@ public final class AtlasDatabase: @unchecked Sendable {
         let count = try dbQueue.read { db in
             try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM entities") ?? 0
         }
-        guard count == 0 else { return }
+        let hasDemoSource = try dbQueue.read { db in
+            try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS(SELECT 1 FROM sources WHERE id = ?)",
+                arguments: ["source:demo:synthetic-not-public-fact"]
+            ) ?? false
+        }
+        let isFirstSeed = count == 0
+        guard isFirstSeed || hasDemoSource else { return }
 
         try dbQueue.write { db in
             let demo = DemoDataset.make()
@@ -280,8 +288,10 @@ public final class AtlasDatabase: @unchecked Sendable {
             for evidence in demo.evidence {
                 try Self.insertEvidence(evidence, db: db)
             }
-            for watchlistItem in demo.watchlist {
-                try Self.insertWatchlistItem(watchlistItem, db: db)
+            if isFirstSeed {
+                for watchlistItem in demo.watchlist {
+                    try Self.insertWatchlistItem(watchlistItem, db: db)
+                }
             }
             try Self.rebuildSearchIndex(db)
         }
@@ -328,6 +338,25 @@ public final class AtlasDatabase: @unchecked Sendable {
                 WHERE e.relationship_id = ?
                 ORDER BY s.trust_level DESC, e.created_at DESC
                 """, arguments: [relationshipID])
+            return rows.map { row in
+                EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
+            }
+        }
+    }
+
+    public func recentEvidence(entityID: String, limit: Int = 3) throws -> [EvidenceDetail] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT e.*, s.id AS source_id_alias, s.title, s.source_type, s.publisher, s.author,
+                       s.publication_date, s.access_date, s.url, s.accession_number, s.license_note,
+                       s.archive_path, s.trust_level
+                FROM relationships r
+                JOIN evidence e ON e.relationship_id = r.id
+                JOIN sources s ON s.id = e.source_id
+                WHERE r.subject_entity_id = ? OR r.object_entity_id = ?
+                ORDER BY COALESCE(s.publication_date, s.access_date) DESC, s.trust_level DESC, e.created_at DESC
+                LIMIT ?
+                """, arguments: [entityID, entityID, limit])
             return rows.map { row in
                 EvidenceDetail(evidence: Self.evidence(from: row), source: Self.source(fromEvidenceJoin: row))
             }
@@ -385,7 +414,11 @@ public final class AtlasDatabase: @unchecked Sendable {
         }
     }
 
-    public func publicEquityCandidates(minimumConfidence: Int = 50) throws -> [PublicEquityCandidate] {
+    public func publicEquityCandidates(
+        minimumConfidence: Int = 50,
+        minimumManualMarketCapUSD: Int? = nil,
+        maximumManualMarketCapUSD: Int? = nil
+    ) throws -> [PublicEquityCandidate] {
         try dbQueue.read { db in
             let rows = try Row.fetchAll(db, sql: """
                 SELECT e.*,
@@ -399,13 +432,19 @@ public final class AtlasDatabase: @unchecked Sendable {
                 LEFT JOIN evidence ev ON ev.relationship_id = r.id
                 LEFT JOIN sources s ON s.id = ev.source_id
                 WHERE e.public_status = 'public' AND r.confidence_score >= ?
+                  AND (? IS NULL OR e.manual_market_cap_usd >= ?)
+                  AND (? IS NULL OR e.manual_market_cap_usd <= ?)
                 GROUP BY e.id
                 HAVING evidence_count > 0
                 ORDER BY COALESCE(e.bottleneck_score, 0) DESC,
                          COALESCE(e.evidence_strength, 0) DESC,
                          best_source_trust DESC,
                          relationship_count DESC
-                """, arguments: [minimumConfidence])
+                """, arguments: [
+                    minimumConfidence,
+                    minimumManualMarketCapUSD, minimumManualMarketCapUSD,
+                    maximumManualMarketCapUSD, maximumManualMarketCapUSD
+                ])
 
             return rows.map { row in
                 let components = (row["component_names"] as String?)
@@ -1099,8 +1138,8 @@ private extension AtlasDatabase {
             INSERT INTO entities (
                 id, canonical_name, entity_type, country_code, website_url, public_status, ticker, exchange,
                 parent_entity_id, description, nuclear_exposure_note, bottleneck_score, evidence_strength,
-                component_criticality, investability_note, open_questions, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                component_criticality, manual_market_cap_usd, investability_note, open_questions, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 canonical_name = excluded.canonical_name,
                 entity_type = excluded.entity_type,
@@ -1115,6 +1154,7 @@ private extension AtlasDatabase {
                 bottleneck_score = COALESCE(excluded.bottleneck_score, entities.bottleneck_score),
                 evidence_strength = COALESCE(excluded.evidence_strength, entities.evidence_strength),
                 component_criticality = COALESCE(excluded.component_criticality, entities.component_criticality),
+                manual_market_cap_usd = COALESCE(excluded.manual_market_cap_usd, entities.manual_market_cap_usd),
                 investability_note = COALESCE(excluded.investability_note, entities.investability_note),
                 open_questions = COALESCE(excluded.open_questions, entities.open_questions),
                 updated_at = excluded.updated_at
@@ -1122,8 +1162,8 @@ private extension AtlasDatabase {
                 entity.id, entity.canonicalName, entity.entityType.rawValue, entity.countryCode,
                 entity.websiteURL?.absoluteString, entity.publicStatus.rawValue, entity.ticker, entity.exchange,
                 entity.parentEntityID, entity.description, entity.nuclearExposureNote, entity.bottleneckScore,
-                entity.evidenceStrength, entity.componentCriticality, entity.investabilityNote, entity.openQuestions,
-                now, now
+                entity.evidenceStrength, entity.componentCriticality, entity.manualMarketCapUSD,
+                entity.investabilityNote, entity.openQuestions, now, now
             ])
     }
 
@@ -1133,14 +1173,14 @@ private extension AtlasDatabase {
             INSERT OR IGNORE INTO entities (
                 id, canonical_name, entity_type, country_code, website_url, public_status, ticker, exchange,
                 parent_entity_id, description, nuclear_exposure_note, bottleneck_score, evidence_strength,
-                component_criticality, investability_note, open_questions, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                component_criticality, manual_market_cap_usd, investability_note, open_questions, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, arguments: [
                 entity.id, entity.canonicalName, entity.entityType.rawValue, entity.countryCode,
                 entity.websiteURL?.absoluteString, entity.publicStatus.rawValue, entity.ticker, entity.exchange,
                 entity.parentEntityID, entity.description, entity.nuclearExposureNote, entity.bottleneckScore,
-                entity.evidenceStrength, entity.componentCriticality, entity.investabilityNote, entity.openQuestions,
-                now, now
+                entity.evidenceStrength, entity.componentCriticality, entity.manualMarketCapUSD,
+                entity.investabilityNote, entity.openQuestions, now, now
             ])
     }
 
@@ -1303,6 +1343,7 @@ private extension AtlasDatabase {
             bottleneckScore: row["bottleneck_score"],
             evidenceStrength: row["evidence_strength"],
             componentCriticality: row["component_criticality"],
+            manualMarketCapUSD: row["manual_market_cap_usd"],
             investabilityNote: row["investability_note"],
             openQuestions: row["open_questions"]
         )

@@ -30,4 +30,4 @@ Use `.github/PULL_REQUEST_TEMPLATE.md` for GitHub PRs and `data/templates/claim_
 
 ## License split
 
-Application source code is MIT licensed. Contributor-created structured facts and metadata are intended for CC BY 4.0 attribution. Do not copy text or source documents into the repo unless redistribution is clearly allowed.
+Application source code is MIT licensed. Contributor-created structured facts and metadata in `data/` are CC BY 4.0 licensed under `data/LICENSE.md`. Do not copy text or source documents into the repo unless redistribution is clearly allowed.

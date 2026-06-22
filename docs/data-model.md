@@ -8,6 +8,8 @@ Supported node types include companies, subsidiaries, facilities, reactor projec
 
 Entity IDs are deterministic text IDs such as `company:atlas-forge-works`. Tickers are not used as entity IDs because tickers can change.
 
+Investor-facing entity metadata can include public status, ticker, exchange, exposure notes, bottleneck score, evidence strength, component criticality, investability note, open questions, and optional `manual_market_cap_usd`. Market-cap values are manual/imported public metadata only; the app does not calculate or fetch live valuation data.
+
 ## Relationships
 
 Relationship predicates include:

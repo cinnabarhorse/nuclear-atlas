@@ -51,6 +51,30 @@ public struct PathEndpointOption: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct WatchlistResearchContext: Hashable, Sendable {
+    public var keyComponents: [String]
+    public var recentEvidence: [EvidenceDetail]
+
+    public init(keyComponents: [String] = [], recentEvidence: [EvidenceDetail] = []) {
+        self.keyComponents = keyComponents
+        self.recentEvidence = recentEvidence
+    }
+}
+
+private enum AtlasAppModelError: LocalizedError {
+    case invalidMarketCap(String)
+    case invertedMarketCapRange
+
+    var errorDescription: String? {
+        switch self {
+        case let .invalidMarketCap(label):
+            "Enter a valid non-negative \(label) market cap in millions."
+        case .invertedMarketCapRange:
+            "Minimum market cap must be less than or equal to maximum market cap."
+        }
+    }
+}
+
 @MainActor
 public final class AtlasAppModel: ObservableObject {
     @Published public var selectedSection: AtlasSection = .graph
@@ -61,6 +85,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var searchResults: [Entity] = []
     @Published public private(set) var catalogSearchResults: [AtlasSearchResult] = []
     @Published public private(set) var watchlist: [WatchlistDetail] = []
+    @Published public private(set) var watchlistContext: [String: WatchlistResearchContext] = [:]
     @Published public private(set) var selectedEntity: Entity?
     @Published public private(set) var selectedRelationship: Relationship?
     @Published public private(set) var evidenceDetails: [EvidenceDetail] = []
@@ -70,6 +95,8 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var reviewQueue = ImportReviewQueue()
     @Published public var filters = GraphFilters()
     @Published public var searchQuery = ""
+    @Published public var publicEquityMinimumMarketCapMillions = ""
+    @Published public var publicEquityMaximumMarketCapMillions = ""
     @Published public var pathStartID = ""
     @Published public var pathEndID = ""
     @Published public private(set) var pathTargetOptions: [PathEndpointOption] = []
@@ -124,6 +151,7 @@ public final class AtlasAppModel: ObservableObject {
             searchResults = try database.searchEntities(searchQuery)
             catalogSearchResults = try database.searchCatalog(searchQuery)
             try reloadGraph()
+            try refreshResearchViews()
             statusMessage = "\(graph.stats.nodeCount) nodes, \(graph.stats.edgeCount) edges"
         } catch {
             report(error)
@@ -283,12 +311,41 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func refreshWatchlist() throws {
-        watchlist = try database.watchlist()
+        let items = try database.watchlist()
+        var contexts: [String: WatchlistResearchContext] = [:]
+        for detail in items {
+            let relationships = try database.relationshipSummaries(entityID: detail.entity.id)
+            let components = relationships
+                .filter { $0.targetKind == .component }
+                .sorted { $0.confidenceScore > $1.confidenceScore }
+                .prefix(5)
+                .map { "\($0.targetLabel) (\($0.confidenceScore))" }
+            contexts[detail.entity.id] = WatchlistResearchContext(
+                keyComponents: Array(components),
+                recentEvidence: try database.recentEvidence(entityID: detail.entity.id, limit: 3)
+            )
+        }
+        watchlist = items
+        watchlistContext = contexts
     }
 
     public func refreshResearchViews() throws {
-        publicEquityCandidates = try database.publicEquityCandidates(minimumConfidence: filters.minimumConfidence)
+        let bounds = try publicEquityMarketCapBounds()
+        publicEquityCandidates = try database.publicEquityCandidates(
+            minimumConfidence: filters.minimumConfidence,
+            minimumManualMarketCapUSD: bounds.minimum,
+            maximumManualMarketCapUSD: bounds.maximum
+        )
         duplicateCandidates = try database.duplicateEntityCandidates()
+    }
+
+    public func applyPublicEquityFilters() {
+        do {
+            try refreshResearchViews()
+            statusMessage = "Updated public equity research list"
+        } catch {
+            report(error)
+        }
     }
 
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {
@@ -351,8 +408,9 @@ public final class AtlasAppModel: ObservableObject {
 
             exportedURLs = try watchlist.map { detail in
                 let relationships = try database.relationshipSummaries(entityID: detail.entity.id)
+                let recentEvidence = try database.recentEvidence(entityID: detail.entity.id, limit: 5)
                 let url = directory.appendingPathComponent("\(Self.safeFilename(detail.entity.canonicalName)).md")
-                try Self.researchCardMarkdown(detail: detail, relationships: relationships)
+                try Self.researchCardMarkdown(detail: detail, relationships: relationships, recentEvidence: recentEvidence)
                     .write(to: url, atomically: true, encoding: .utf8)
                 return url
             }
@@ -399,6 +457,28 @@ public final class AtlasAppModel: ObservableObject {
         statusMessage = "Error"
     }
 
+    private func publicEquityMarketCapBounds() throws -> (minimum: Int?, maximum: Int?) {
+        let minimum = try Self.marketCapUSD(fromMillionsText: publicEquityMinimumMarketCapMillions, label: "minimum")
+        let maximum = try Self.marketCapUSD(fromMillionsText: publicEquityMaximumMarketCapMillions, label: "maximum")
+        if let minimum, let maximum, minimum > maximum {
+            throw AtlasAppModelError.invertedMarketCapRange
+        }
+        return (minimum, maximum)
+    }
+
+    private static func marketCapUSD(fromMillionsText text: String, label: String) throws -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let normalized = trimmed
+            .replacingOccurrences(of: "$", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .replacingOccurrences(of: "m", with: "", options: .caseInsensitive)
+        guard let millions = Double(normalized), millions >= 0 else {
+            throw AtlasAppModelError.invalidMarketCap(label)
+        }
+        return Int(millions * 1_000_000)
+    }
+
     private static func safeFilename(_ value: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_ "))
         let scalars = value.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
@@ -418,7 +498,11 @@ public final class AtlasAppModel: ObservableObject {
         return entityOptions + componentOptions + certificationOptions
     }
 
-    private static func researchCardMarkdown(detail: WatchlistDetail, relationships: [RelationshipSummary]) -> String {
+    private static func researchCardMarkdown(
+        detail: WatchlistDetail,
+        relationships: [RelationshipSummary],
+        recentEvidence: [EvidenceDetail]
+    ) -> String {
         let entity = detail.entity
         let components = relationships
             .filter { $0.targetKind == .component }
@@ -428,6 +512,9 @@ public final class AtlasAppModel: ObservableObject {
             .filter { [.company, .subsidiary, .facility, .reactorProject, .reactorDesign].contains($0.targetKind) }
             .map { "- \($0.targetLabel) (\($0.predicate.displayName), confidence \($0.confidenceScore), evidence rows \($0.evidenceCount))" }
             .joined(separator: "\n")
+        let evidence = recentEvidence
+            .map { "- \($0.source.title) (\($0.source.publisher), trust \($0.source.trustLevel))" }
+            .joined(separator: "\n")
 
         return """
         # \(entity.canonicalName)
@@ -436,6 +523,7 @@ public final class AtlasAppModel: ObservableObject {
         Ticker: \(entity.ticker ?? "None")
         Exchange: \(entity.exchange ?? "None")
         Country: \(entity.countryCode ?? "Unknown")
+        Manual market cap: \(AtlasFormatters.marketCap(entity.manualMarketCapUSD))
 
         ## Why It Matters
         \(detail.item.thesisNote.isEmpty ? entity.investabilityNote ?? "No thesis note yet." : detail.item.thesisNote)
@@ -445,6 +533,9 @@ public final class AtlasAppModel: ObservableObject {
 
         ## Known Partners, Customers, and Projects
         \(partners.isEmpty ? "No partner or project relationships in the current graph." : partners)
+
+        ## Recent Evidence
+        \(evidence.isEmpty ? "No evidence rows found for this entity." : evidence)
 
         ## Open Questions
         \(detail.item.openQuestions.isEmpty ? entity.openQuestions ?? "No open questions yet." : detail.item.openQuestions)

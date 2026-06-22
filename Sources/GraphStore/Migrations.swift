@@ -133,6 +133,13 @@ public enum Migrations {
             """)
         }
 
+        migrator.registerMigration("v2_manual_market_cap") { db in
+            try db.execute(sql: """
+            ALTER TABLE entities ADD COLUMN manual_market_cap_usd INTEGER;
+            CREATE INDEX idx_entities_manual_market_cap ON entities(manual_market_cap_usd);
+            """)
+        }
+
         return migrator
     }
 }

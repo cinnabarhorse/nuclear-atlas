@@ -30,6 +30,7 @@ struct CompanyProfileView: View {
                 ("Country", entity.countryCode ?? "Unknown"),
                 ("Ticker", entity.ticker ?? "None"),
                 ("Exchange", entity.exchange ?? "None"),
+                ("Manual market cap", AtlasFormatters.marketCap(entity.manualMarketCapUSD)),
                 ("Bottleneck", entity.bottleneckScore.map(String.init) ?? "Unknown"),
                 ("Evidence", entity.evidenceStrength.map(String.init) ?? "Unknown"),
                 ("Criticality", entity.componentCriticality.map(String.init) ?? "Unknown")

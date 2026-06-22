@@ -34,4 +34,22 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertEqual(model.pathResults.first?.nodeIDs, ["company:atlas-forge-works", "component:large-forgings"])
     }
+
+    func testPublicEquityMarketCapFilterAndWatchlistContext() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
+
+        model.publicEquityMinimumMarketCapMillions = "2,000"
+        model.applyPublicEquityFilters()
+
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertFalse(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
+
+        let context = try XCTUnwrap(model.watchlistContext["company:atlas-forge-works"])
+        XCTAssertTrue(context.keyComponents.contains { $0.contains("Large forgings") })
+        XCTAssertFalse(context.recentEvidence.isEmpty)
+    }
 }

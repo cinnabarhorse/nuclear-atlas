@@ -14,6 +14,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
 - Node inspector, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
+- Optional manually entered market-cap metadata and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Deterministic confidence scoring.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
@@ -64,7 +65,7 @@ Only public, redistributable, source-backed metadata belongs in this repository.
 - Every non-demo relationship must have at least one evidence row.
 - Inferred relationships must use `likely_related_to` and should be hidden by default.
 
-Application code is MIT licensed. Hand-created structured public facts and metadata are intended for CC BY 4.0 contribution, documented in [docs/contribution-guide.md](docs/contribution-guide.md).
+Application code is MIT licensed. Hand-created structured public facts and metadata are CC BY 4.0 licensed under [data/LICENSE.md](data/LICENSE.md), documented in [docs/contribution-guide.md](docs/contribution-guide.md).
 Source quality rules are documented in [docs/source-quality-guide.md](docs/source-quality-guide.md), and a reusable CSV claim template lives at [data/templates/claim_drafts_template.csv](data/templates/claim_drafts_template.csv).
 
 ## Import format

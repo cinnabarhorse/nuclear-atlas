@@ -19,7 +19,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
 - Relationship pathfinder with alternative BFS paths from entity starts to entity, component, or certification targets.
-- Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
+- Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, and optional manually entered market-cap range.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
@@ -30,7 +30,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 ## Deferred Beyond v0.1
 
 - Automated public-source scraping and live fetchers.
-- Live stock prices, market caps, valuation metrics, recommendations, price targets, and rankings framed as investment calls.
+- Live stock prices, calculated market caps, valuation metrics, recommendations, price targets, and rankings framed as investment calls.
 - Paid or private data integrations.
 - Real-time procurement monitoring.
 - LLM extraction pipeline.

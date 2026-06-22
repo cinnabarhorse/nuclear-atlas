@@ -50,6 +50,7 @@ struct DemoDataset {
             bottleneckScore: 72,
             evidenceStrength: 55,
             componentCriticality: 80,
+            manualMarketCapUSD: 2_400_000_000,
             investabilityNote: "Synthetic watchlist example only; not an investment recommendation.",
             openQuestions: "Which real public documents would support a similar claim?"
         )
@@ -69,7 +70,8 @@ struct DemoDataset {
             publicStatus: .public,
             ticker: "NSU",
             exchange: "DEMO",
-            description: "Synthetic utility node used to demonstrate project relationships."
+            description: "Synthetic utility node used to demonstrate project relationships.",
+            manualMarketCapUSD: 900_000_000
         )
         let harborProject = Entity(
             id: "reactor_project:harbor-smr-demonstration",
