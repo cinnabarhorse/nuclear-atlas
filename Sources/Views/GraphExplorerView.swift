@@ -87,14 +87,9 @@ struct GraphExplorerView: View {
 
             if !model.pathResults.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack {
+                    HStack(alignment: .top) {
                         ForEach(model.pathResults) { path in
-                            Text(path.nodeIDs.compactMap { id in model.graph.nodes.first(where: { $0.id == id })?.label }.joined(separator: " -> "))
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
-                                .background(.quaternary)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                            PathResultCard(path: path, model: model)
                         }
                     }
                 }
@@ -102,5 +97,45 @@ struct GraphExplorerView: View {
         }
         .padding(12)
         .background(.bar)
+    }
+}
+
+private struct PathResultCard: View {
+    var path: GraphPath
+    @ObservedObject var model: AtlasAppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(path.nodeIDs.compactMap(label).joined(separator: " -> "))
+                .font(.caption.bold())
+                .lineLimit(2)
+            Text("Minimum confidence \(path.minimumConfidence)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            ForEach(path.edgeIDs, id: \.self) { edgeID in
+                if let edge = model.graph.edges.first(where: { $0.id == edgeID }) {
+                    Button {
+                        model.selectEdge(id: edge.id)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(edge.predicate.displayName)
+                            Text("\(edge.confidenceScore)")
+                            Label("\(edge.sourceCount)", systemImage: "doc.text")
+                        }
+                        .font(.caption2)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(width: 260, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.quaternary)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func label(_ id: String) -> String? {
+        model.graph.nodes.first(where: { $0.id == id })?.label
     }
 }

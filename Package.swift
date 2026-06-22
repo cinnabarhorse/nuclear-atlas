@@ -68,6 +68,11 @@ let package = Package(
             path: "Tests/ImportPipelineTests"
         ),
         .testTarget(
+            name: "DataSourcesTests",
+            dependencies: ["CoreModels", "DataSources", "ImportPipeline"],
+            path: "Tests/DataSourcesTests"
+        ),
+        .testTarget(
             name: "ScoringTests",
             dependencies: ["CoreModels", "Scoring"],
             path: "Tests/ScoringTests"

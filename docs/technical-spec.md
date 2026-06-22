@@ -6,7 +6,7 @@
 - Graph rendering: SwiftUI `Canvas` plus a deterministic local layout engine.
 - Persistence: SQLite through GRDB.swift.
 - Imports: CSV and JSON in v0.1, YAML deferred.
-- Packaging: Swift Package Manager. Xcode can open `Package.swift`; a checked-in `.xcodeproj` remains a follow-up artifact.
+- Packaging: Swift Package Manager plus `NuclearSupplyAtlas.xcodeproj`. The Xcode project is a thin wrapper that delegates to `scripts/build-app.sh`, while `Package.swift` remains the source of truth.
 - Tests: XCTest.
 - Export: JSON and CSV in v0.1, GraphML deferred.
 - Networking: no automatic background crawling in v0.1. Source adapters expose interfaces for future explicit fetchers.
@@ -56,7 +56,7 @@ Primary verification commands:
 swift build
 swift test
 sh scripts/build-app.sh
+xcodebuild -project NuclearSupplyAtlas.xcodeproj -scheme NuclearSupplyAtlas -configuration Debug build
 ```
 
 The bundled app should then launch from `Build/NuclearSupplyAtlas.app`.
-

@@ -16,7 +16,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Node inspector, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and settings/export view.
 - Deterministic confidence scoring.
 - Synthetic demo dataset clearly marked as demo data.
-- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, watchlist persistence, and export.
+- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, watchlist persistence, and export.
 
 ## Build and run
 
@@ -37,6 +37,15 @@ Run tests:
 ```sh
 swift test
 ```
+
+Open or build from Xcode:
+
+```sh
+open NuclearSupplyAtlas.xcodeproj
+xcodebuild -project NuclearSupplyAtlas.xcodeproj -scheme NuclearSupplyAtlas -configuration Debug build
+```
+
+The checked-in Xcode project is a thin wrapper around Swift Package Manager and `scripts/build-app.sh`; `Package.swift` remains the source of truth for targets and dependencies.
 
 The app stores its default database at:
 

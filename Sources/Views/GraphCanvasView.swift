@@ -13,6 +13,11 @@ struct GraphCanvasView: View {
     @State private var zoom: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var dragOrigin: CGSize = .zero
+    @State private var pinnedPositions: [String: GraphPosition] = [:]
+    @State private var draggedNodeID: String?
+    @State private var nodeDragOrigin: GraphPosition?
+    @State private var lastTappedNodeID: String?
+    @State private var lastTapDate = Date.distantPast
 
     var body: some View {
         GeometryReader { geometry in
@@ -25,11 +30,27 @@ struct GraphCanvasView: View {
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             guard abs(value.translation.width) > 3 || abs(value.translation.height) > 3 else { return }
-                            offset = CGSize(width: dragOrigin.width + value.translation.width, height: dragOrigin.height + value.translation.height)
+                            if draggedNodeID == nil, nodeDragOrigin == nil, let node = hitNode(location: value.startLocation, size: geometry.size) {
+                                draggedNodeID = node.id
+                                nodeDragOrigin = nodePosition(node)
+                                onSelectNode(node.id)
+                            }
+
+                            if let draggedNodeID, let nodeDragOrigin {
+                                pinnedPositions[draggedNodeID] = GraphPosition(
+                                    x: nodeDragOrigin.x + Double(value.translation.width / max(zoom, 0.01)),
+                                    y: nodeDragOrigin.y + Double(value.translation.height / max(zoom, 0.01))
+                                )
+                            } else {
+                                offset = CGSize(width: dragOrigin.width + value.translation.width, height: dragOrigin.height + value.translation.height)
+                            }
                         }
                         .onEnded { value in
                             if abs(value.translation.width) < 4, abs(value.translation.height) < 4 {
                                 hitTest(location: value.location, size: geometry.size)
+                            } else if draggedNodeID != nil {
+                                draggedNodeID = nil
+                                nodeDragOrigin = nil
                             } else {
                                 dragOrigin = offset
                             }
@@ -51,6 +72,9 @@ struct GraphCanvasView: View {
                         zoom = 1
                         offset = .zero
                         dragOrigin = .zero
+                        pinnedPositions = [:]
+                        draggedNodeID = nil
+                        nodeDragOrigin = nil
                     } label: {
                         Label("Reset view", systemImage: "arrow.counterclockwise")
                     }
@@ -67,8 +91,8 @@ struct GraphCanvasView: View {
 
         for edge in snapshot.edges {
             guard let source = nodesByID[edge.sourceID], let target = nodesByID[edge.targetID] else { continue }
-            let a = screenPoint(for: source.position, size: size)
-            let b = screenPoint(for: target.position, size: size)
+            let a = screenPoint(for: nodePosition(source), size: size)
+            let b = screenPoint(for: nodePosition(target), size: size)
             var path = Path()
             path.move(to: a)
             path.addLine(to: b)
@@ -92,21 +116,31 @@ struct GraphCanvasView: View {
         }
 
         for node in snapshot.nodes {
-            let point = screenPoint(for: node.position, size: size)
+            let point = screenPoint(for: nodePosition(node), size: size)
             let radius = CGFloat(12 + min(10, node.degree * 2)) * max(0.85, zoom * 0.5)
             let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
             context.fill(Path(ellipseIn: rect), with: .color(nodeColor(node)))
             context.stroke(Path(ellipseIn: rect), with: .color(node.id == selectedNodeID ? .accentColor : .white.opacity(0.75)), lineWidth: node.id == selectedNodeID ? 4 : 1.5)
+            if pinnedPositions[node.id] != nil {
+                context.stroke(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(.secondary.opacity(0.65)), lineWidth: 1.5)
+            }
             context.draw(Text(node.label).font(.caption).foregroundStyle(.primary), at: CGPoint(x: point.x, y: point.y + radius + 12))
         }
     }
 
     private func hitTest(location: CGPoint, size: CGSize) {
         let nodesByID = Dictionary(uniqueKeysWithValues: snapshot.nodes.map { ($0.id, $0) })
-        if let node = snapshot.nodes.min(by: { a, b in
-            distance(location, screenPoint(for: a.position, size: size)) < distance(location, screenPoint(for: b.position, size: size))
-        }), distance(location, screenPoint(for: node.position, size: size)) < 28 {
-            onSelectNode(node.id)
+        if let node = hitNode(location: location, size: size) {
+            let now = Date()
+            if node.id == lastTappedNodeID, now.timeIntervalSince(lastTapDate) < 0.35 {
+                onFocusNode(node.id)
+                lastTappedNodeID = nil
+                lastTapDate = .distantPast
+            } else {
+                onSelectNode(node.id)
+                lastTappedNodeID = node.id
+                lastTapDate = now
+            }
             return
         }
 
@@ -115,15 +149,28 @@ struct GraphCanvasView: View {
                   let rhsA = nodesByID[rhs.sourceID], let rhsB = nodesByID[rhs.targetID] else {
                 return false
             }
-            return distanceToSegment(location, screenPoint(for: lhsA.position, size: size), screenPoint(for: lhsB.position, size: size))
-                < distanceToSegment(location, screenPoint(for: rhsA.position, size: size), screenPoint(for: rhsB.position, size: size))
+            return distanceToSegment(location, screenPoint(for: nodePosition(lhsA), size: size), screenPoint(for: nodePosition(lhsB), size: size))
+                < distanceToSegment(location, screenPoint(for: nodePosition(rhsA), size: size), screenPoint(for: nodePosition(rhsB), size: size))
         }
         if let candidate,
            let a = nodesByID[candidate.sourceID],
            let b = nodesByID[candidate.targetID],
-           distanceToSegment(location, screenPoint(for: a.position, size: size), screenPoint(for: b.position, size: size)) < 12 {
+           distanceToSegment(location, screenPoint(for: nodePosition(a), size: size), screenPoint(for: nodePosition(b), size: size)) < 12 {
             onSelectEdge(candidate.id)
         }
+    }
+
+    private func hitNode(location: CGPoint, size: CGSize) -> GraphNode? {
+        guard let node = snapshot.nodes.min(by: { a, b in
+            distance(location, screenPoint(for: nodePosition(a), size: size)) < distance(location, screenPoint(for: nodePosition(b), size: size))
+        }) else {
+            return nil
+        }
+        return distance(location, screenPoint(for: nodePosition(node), size: size)) < 28 ? node : nil
+    }
+
+    private func nodePosition(_ node: GraphNode) -> GraphPosition {
+        pinnedPositions[node.id] ?? node.position
     }
 
     private func screenPoint(for position: GraphPosition, size: CGSize) -> CGPoint {

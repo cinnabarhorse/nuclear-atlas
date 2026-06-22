@@ -22,12 +22,12 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
 - Selected graph export to JSON and CSV.
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
+- Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, confidence scoring, contribution flow, product scope, and technical architecture.
-- XCTest coverage for utilities, parsing, confidence scoring, pathfinding, migrations, evidence validation, imports, exports, public equity candidates, and duplicate merges.
+- XCTest coverage for utilities, parsing, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, imports, exports, public equity candidates, and duplicate merges.
 
 ## Deferred Beyond v0.1
 
-- Checked-in `NuclearSupplyAtlas.xcodeproj`. The app currently uses Swift Package Manager directly and can be opened in Xcode through `Package.swift`.
 - Automated public-source scraping and live fetchers.
 - Live stock prices, market caps, valuation metrics, recommendations, price targets, and rankings framed as investment calls.
 - Paid or private data integrations.
@@ -48,4 +48,3 @@ sh scripts/build-app.sh
 ```
 
 Runtime checks should confirm launch, demo graph rendering, search, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
-
