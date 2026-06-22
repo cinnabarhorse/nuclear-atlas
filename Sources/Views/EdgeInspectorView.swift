@@ -24,6 +24,13 @@ struct EdgeInspectorView: View {
                         Label("Inferred relationship", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
+
+                    Button {
+                        model.exportSelectedRelationshipEvidenceCard()
+                    } label: {
+                        Label("Export evidence card", systemImage: "square.and.arrow.up")
+                    }
+                    .help("Export a Markdown card with the source trail for this relationship")
                 }
 
                 Divider()

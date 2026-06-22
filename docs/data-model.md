@@ -50,3 +50,5 @@ The sidebar exposes categorized local search results for companies, projects and
 ## Export
 
 Selected graph export writes a JSON package plus CSV files. The package includes the rendered graph snapshot, selected relationships, evidence rows, and source documents. The CSV export includes `nodes.csv`, `edges.csv`, `relationships.csv`, `evidence.csv`, and `sources.csv` so an exported graph preserves the public evidence trail behind each selected relationship.
+
+Selected company export writes a Markdown research card with public status, ticker/exchange, country, manual market-cap metadata, thesis/open-question text, component exposure, partner/project relationships, recent evidence, and tags. Selected relationship export writes a Markdown evidence card with the relationship predicate, scope, confidence tier, review status, first/last-seen metadata, and source-level evidence details.

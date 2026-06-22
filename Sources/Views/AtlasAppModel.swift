@@ -6,6 +6,7 @@ import GraphStore
 import ImportPipeline
 import SwiftUI
 import UniformTypeIdentifiers
+import Utilities
 
 public enum AtlasSection: String, CaseIterable, Identifiable {
     case home
@@ -518,11 +519,74 @@ public final class AtlasAppModel: ObservableObject {
                 let relationships = try database.relationshipSummaries(entityID: detail.entity.id)
                 let recentEvidence = try database.recentEvidence(entityID: detail.entity.id, limit: 5)
                 let url = directory.appendingPathComponent("\(Self.safeFilename(detail.entity.canonicalName)).md")
-                try Self.researchCardMarkdown(detail: detail, relationships: relationships, recentEvidence: recentEvidence)
+                try Self.researchCardMarkdown(
+                    entity: detail.entity,
+                    thesisNote: detail.item.thesisNote,
+                    openQuestions: detail.item.openQuestions,
+                    tags: detail.item.userTags,
+                    relationships: relationships,
+                    recentEvidence: recentEvidence
+                )
                     .write(to: url, atomically: true, encoding: .utf8)
                 return url
             }
             statusMessage = "Exported \(exportedURLs.count) research card(s)"
+        } catch {
+            report(error)
+        }
+    }
+
+    public func exportSelectedCompanyResearchCard() {
+        guard let entity = selectedEntity else {
+            statusMessage = "Select a company before exporting a research card"
+            return
+        }
+
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasResearchCards", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let watchlistDetail = watchlist.first { $0.entity.id == entity.id }
+            let relationships = try database.relationshipSummaries(entityID: entity.id)
+            let recentEvidence = try database.recentEvidence(entityID: entity.id, limit: 8)
+            let url = directory.appendingPathComponent("\(Self.safeFilename(entity.canonicalName))-research-card.md")
+            try Self.researchCardMarkdown(
+                entity: entity,
+                thesisNote: watchlistDetail?.item.thesisNote,
+                openQuestions: watchlistDetail?.item.openQuestions,
+                tags: watchlistDetail?.item.userTags ?? [],
+                relationships: relationships,
+                recentEvidence: recentEvidence
+            )
+                .write(to: url, atomically: true, encoding: .utf8)
+
+            exportedURLs = [url]
+            statusMessage = "Exported research card for \(entity.canonicalName)"
+        } catch {
+            report(error)
+        }
+    }
+
+    public func exportSelectedRelationshipEvidenceCard() {
+        guard let relationship = selectedRelationship else {
+            statusMessage = "Select a relationship before exporting an evidence card"
+            return
+        }
+
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasRelationshipCards", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let label = relationshipLabel(relationship)
+            let details = try database.evidenceDetails(relationshipID: relationship.id)
+            let url = directory.appendingPathComponent("\(Self.safeFilename(label))-evidence-card.md")
+            try Self.relationshipEvidenceCardMarkdown(relationship: relationship, label: label, evidenceDetails: details)
+                .write(to: url, atomically: true, encoding: .utf8)
+
+            exportedURLs = [url]
+            statusMessage = "Exported evidence card for selected relationship"
         } catch {
             report(error)
         }
@@ -640,11 +704,13 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     private static func researchCardMarkdown(
-        detail: WatchlistDetail,
+        entity: Entity,
+        thesisNote: String?,
+        openQuestions: String?,
+        tags: [String],
         relationships: [RelationshipSummary],
         recentEvidence: [EvidenceDetail]
     ) -> String {
-        let entity = detail.entity
         let components = relationships
             .filter { $0.targetKind == .component }
             .map { "- \($0.targetLabel) (\($0.predicate.displayName), confidence \($0.confidenceScore), evidence rows \($0.evidenceCount))" }
@@ -667,7 +733,7 @@ public final class AtlasAppModel: ObservableObject {
         Manual market cap: \(AtlasFormatters.marketCap(entity.manualMarketCapUSD))
 
         ## Why It Matters
-        \(detail.item.thesisNote.isEmpty ? entity.investabilityNote ?? "No thesis note yet." : detail.item.thesisNote)
+        \(nonEmpty(thesisNote) ?? entity.investabilityNote ?? "No thesis note yet.")
 
         ## Key Components
         \(components.isEmpty ? "No component relationships in the current graph." : components)
@@ -679,12 +745,72 @@ public final class AtlasAppModel: ObservableObject {
         \(evidence.isEmpty ? "No evidence rows found for this entity." : evidence)
 
         ## Open Questions
-        \(detail.item.openQuestions.isEmpty ? entity.openQuestions ?? "No open questions yet." : detail.item.openQuestions)
+        \(nonEmpty(openQuestions) ?? entity.openQuestions ?? "No open questions yet.")
 
         ## Tags
-        \(detail.item.userTags.isEmpty ? "None" : detail.item.userTags.joined(separator: ", "))
+        \(tags.isEmpty ? "None" : tags.joined(separator: ", "))
 
         This card is a research aid, not an investment recommendation.
         """
+    }
+
+    private static func relationshipEvidenceCardMarkdown(
+        relationship: Relationship,
+        label: String,
+        evidenceDetails: [EvidenceDetail]
+    ) -> String {
+        let evidence = evidenceDetails
+            .map { detail in
+                var lines = [
+                    "- \(detail.source.title)",
+                    "  - Publisher: \(detail.source.publisher)",
+                    "  - Source type: \(detail.source.sourceType.rawValue)",
+                    "  - Evidence type: \(detail.evidence.evidenceType.displayName)",
+                    "  - Trust: \(detail.source.trustLevel)",
+                    "  - Access date: \(DateParsing.requiredString(detail.source.accessDate))"
+                ]
+                if let publicationDate = DateParsing.string(detail.source.publicationDate) {
+                    lines.append("  - Publication date: \(publicationDate)")
+                }
+                if let accessionNumber = detail.source.accessionNumber, !accessionNumber.isEmpty {
+                    lines.append("  - Accession: \(accessionNumber)")
+                }
+                if let url = detail.source.url?.absoluteString, !url.isEmpty {
+                    lines.append("  - URL: \(url)")
+                }
+                if let sectionTitle = detail.evidence.sectionTitle, !sectionTitle.isEmpty {
+                    lines.append("  - Section: \(sectionTitle)")
+                }
+                if let pageNumber = detail.evidence.pageNumber {
+                    lines.append("  - Page: \(pageNumber)")
+                }
+                if let quote = detail.evidence.quote, !quote.isEmpty {
+                    lines.append("  - Evidence note: \(quote)")
+                }
+                return lines.joined(separator: "\n")
+            }
+            .joined(separator: "\n")
+
+        return """
+        # \(label)
+
+        Relationship ID: \(relationship.id)
+        Predicate: \(relationship.predicate.displayName)
+        Scope: \(relationship.relationshipScope ?? "unspecified")
+        Confidence: \(relationship.confidenceScore) (\(relationship.confidenceTier.displayName))
+        Review status: \(relationship.reviewStatus.rawValue.replacingOccurrences(of: "_", with: " "))
+        First seen: \(DateParsing.string(relationship.firstSeenDate) ?? "Unknown")
+        Last seen: \(DateParsing.string(relationship.lastSeenDate) ?? "Unknown")
+
+        ## Evidence
+        \(evidence.isEmpty ? "No evidence rows found for this relationship." : evidence)
+
+        This card is a source trail, not an investment recommendation.
+        """
+    }
+
+    private static func nonEmpty(_ value: String?) -> String? {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == false ? trimmed : nil
     }
 }

@@ -18,8 +18,8 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Home coverage stats and a searchable Companies directory that expose full company, ticker-linked market coverage, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and graph scale controls for Auto, 2k, 10k, and 25k matched-edge views so the full public seed can be explored beyond the initial canvas slice.
-- Edge inspector with confidence and evidence trail.
-- Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
+- Edge inspector with confidence, evidence trail, and selected-relationship Markdown evidence-card export.
+- Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, evidence sorted by source strength, and selected-company Markdown research-card export.
 - Component bottleneck lens that ranks categories by supplier scarcity, criticality terms, source strength, and public issuer exposure, with direct actions to focus the graph or filter the public-equity research list.
 - Component taxonomy view with search and graph-filter selection.
 - Regional exposure lens that ranks supplier-country concentrations by company count, component breadth, public issuer exposure, scarce critical categories, and evidence strength, with direct graph-filter actions.
@@ -34,7 +34,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, bottleneck and regional exposure summaries, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, bottleneck and regional exposure summaries, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, selected research-card and relationship evidence-card exports, evidence-backed graph exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 
@@ -58,4 +58,4 @@ sh scripts/build-app.sh
 xcodebuild -project NuclearSupplyAtlas.xcodeproj -scheme NuclearSupplyAtlas -configuration Debug build
 ```
 
-Runtime checks should confirm launch, public seed company/category/relationship counts, component bottleneck actions, regional exposure actions, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+Runtime checks should confirm launch, public seed company/category/relationship counts, component bottleneck actions, regional exposure actions, graph rendering with hidden-edge count, search over the full seed, node profile, selected-company research-card export, edge evidence, selected-relationship evidence-card export, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.

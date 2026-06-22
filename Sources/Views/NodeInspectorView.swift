@@ -13,6 +13,13 @@ struct NodeInspectorView: View {
             VStack(alignment: .leading, spacing: 16) {
                 CompanyProfileView(entity: entity, relationships: model.selectedEntityRelationships)
 
+                Button {
+                    model.exportSelectedCompanyResearchCard()
+                } label: {
+                    Label("Export research card", systemImage: "square.and.arrow.up")
+                }
+                .help("Export a Markdown research card for this company")
+
                 EvidenceListView(title: "Evidence Sorted by Strength", details: model.selectedEntityEvidenceDetails)
 
                 if !model.selectedEntityRelationships.isEmpty {

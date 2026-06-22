@@ -27,6 +27,7 @@ The product is not a stock screener and does not make investment recommendations
 3. Find public companies with evidence-backed nuclear exposure above the current confidence threshold.
 4. Review imported CSV or JSON claims as editable drafts before writing to SQLite.
 5. Build a local watchlist with notes, tags, open questions, and exportable research cards.
+6. Export a selected company or selected relationship as a source-backed Markdown card without first adding it to the watchlist.
 
 ## v0.1 Scope
 
@@ -54,6 +55,7 @@ Should have:
 - Basic public/private company flag.
 - Public equity research list for discovery, not recommendations.
 - Watchlist research-card export.
+- Selected company and selected relationship research-card export.
 
 Out of scope for v0.1:
 
@@ -63,4 +65,3 @@ Out of scope for v0.1:
 - Real-time procurement monitoring.
 - LLM extraction pipeline.
 - Cloud sync, user accounts, analytics, or recommendation outputs.
-

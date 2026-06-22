@@ -260,4 +260,38 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertEqual(model.selectedEntityEvidenceDetails.first?.source.title, "NRC model evidence")
     }
+
+    func testSelectedCompanyResearchCardExportWritesEvidenceBackedMarkdown() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+        model.selectNode(id: "company:atlas-forge-works")
+
+        model.exportSelectedCompanyResearchCard()
+
+        let url = try XCTUnwrap(model.exportedURLs.first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let markdown = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("# Atlas Forge Works"))
+        XCTAssertTrue(markdown.contains("Large forgings"))
+        XCTAssertTrue(markdown.contains("Synthetic demo data"))
+        XCTAssertTrue(markdown.contains("not an investment recommendation"))
+    }
+
+    func testSelectedRelationshipEvidenceCardExportWritesSourceTrail() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+        model.selectEdge(id: "rel:demo:atlas-forge-large-forgings")
+
+        model.exportSelectedRelationshipEvidenceCard()
+
+        let url = try XCTUnwrap(model.exportedURLs.first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let markdown = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("# Atlas Forge Works supplies component Large forgings"))
+        XCTAssertTrue(markdown.contains("Confidence: 55"))
+        XCTAssertTrue(markdown.contains("Synthetic demo data"))
+        XCTAssertTrue(markdown.contains("Evidence note: Synthetic demo claim"))
+    }
 }
