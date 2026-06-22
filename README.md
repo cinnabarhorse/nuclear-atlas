@@ -15,13 +15,14 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Duplicate entity candidate detection and merge from the import review screen.
 - Node inspector with parent/issuer linkage, a compact ticker research trail, company evidence sorted by source strength, selected-company research-card export, edge inspector with selected-relationship evidence-card export, source-quality evidence panel, full company directory, dedicated public-issuer research list, component bottleneck lens, regional exposure lens, component taxonomy, watchlist notes, watchlist research-card export, and evidence-backed graph export.
 - Optional manually entered market-cap metadata, component-category filtering, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
-- Combined bundled seed coverage currently loads 888 company entities, 158 market-linked company exposures, 2,492 component categories, 30,271 relationships, 30,270 evidence rows, and 1,083 source records before user imports.
+- Combined bundled seed coverage currently loads 888 company entities, 158 market-linked company exposures, 2,492 component categories, 30,272 relationships, 30,271 evidence rows, and 1,084 source records before user imports.
 - Relationship pathfinder with searchable endpoint controls, edge confidence, and inline source citations/evidence notes; path searches build a focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the default graph canvas slice.
 - SEC public company ticker/exchange enrichment for 137 market rows: 86 direct issuer matches plus 51 review-needed public-parent exposure leads, modeled as source-backed metadata rather than live financial data.
 - NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, five certification nodes, and standards-body-backed `certified_for` evidence.
+- ASME NQA-1 certification-program seed with an official standards-body source and a distinct NQA-1 Quality Program Certificate node.
 - Reactor project/design seed for Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, and Kemmerer Unit 1/Natrium, enabling source-backed paths such as Doosan Enerbility to AP1000, Aecon to BWRX-300, and TerraPower to Natrium.
 - NEI Supply Chain Map seed with 36 new-nuclear component-map rows for nuclear island, turbine island, balance-of-plant, and construction/service component navigation.
 - IAEA PRIS seed with official United States reactor-statistics references for Vogtle Units 3 and 4 project context.
@@ -65,7 +66,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match and exposure, NRC vendor-inspection, ASME certificate, reactor project, NEI component-map, IAEA PRIS project-reference, and saved-source metadata files.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match and exposure, NRC vendor-inspection, ASME certificate, ASME NQA-1 certification-program, reactor project, NEI component-map, IAEA PRIS project-reference, and saved-source metadata files.
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.

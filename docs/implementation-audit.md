@@ -13,10 +13,11 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - SEC ticker/exchange enrichment for 137 market rows: 86 direct issuer matches plus 51 review-needed public-parent exposure leads, with security nodes, regulator-backed ticker metadata, and weaker source-marked exposure evidence.
 - NRC vendor QA inspection seed with 25 official report rows, accession-numbered source documents, `inspected_by` relationships, and `regulatory_inspection` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, standards-body source metadata, five certification nodes, `certified_for` relationships, and `certification_record` evidence.
+- ASME NQA-1 certification-program seed with official standards-body source metadata, a distinct NQA-1 Quality Program Certificate node, and source-backed `mentions` evidence.
 - Reactor project/design starter seed with Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, Kemmerer Unit 1/Natrium, named owner/operator/developer/participant context, and pathfinding coverage for Doosan, Aecon, TerraPower, and Bechtel project-design workflows.
 - NEI Supply Chain Map seed with 36 source-backed new-nuclear component-map rows for component-taxonomy navigation.
 - IAEA PRIS seed with official United States country reactor-statistics references for Vogtle Units 3 and 4 project context.
-- Combined bundled seed coverage of 888 company entities, 158 market-linked company exposures, 2,492 component categories, 30,271 relationships, 30,270 evidence rows, and 1,083 source records before user imports.
+- Combined bundled seed coverage of 888 company entities, 158 market-linked company exposures, 2,492 component categories, 30,272 relationships, 30,271 evidence rows, and 1,084 source records before user imports.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Home coverage stats and a searchable Companies directory that expose full company, ticker-linked market coverage, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and graph scale controls for Auto, 2k, 10k, and 25k matched-edge views so the full public seed can be explored beyond the initial canvas slice.

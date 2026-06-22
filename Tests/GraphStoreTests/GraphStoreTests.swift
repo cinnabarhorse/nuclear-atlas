@@ -51,6 +51,14 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(asmeNuclearCertificateRelationships, ASMENuclearCertificateSeedDataset.minimumRelationshipCount)
+        let asmeNQA1CertificationRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [ASMENQA1CertificationSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(asmeNQA1CertificationRelationships, ASMENQA1CertificationSeedDataset.minimumRelationshipCount)
         let reactorProjectRelationships = try database.dbQueue.read { db in
             try Int.fetchOne(
                 db,
@@ -84,9 +92,9 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertEqual(coverage.companyCount, 888)
         XCTAssertEqual(coverage.marketLinkedCompanyCount, 158)
         XCTAssertEqual(coverage.componentCount, 2_492)
-        XCTAssertEqual(coverage.relationshipCount, 30_271)
-        XCTAssertEqual(coverage.evidenceCount, 30_270)
-        XCTAssertEqual(coverage.sourceCount, 1_083)
+        XCTAssertEqual(coverage.relationshipCount, 30_272)
+        XCTAssertEqual(coverage.evidenceCount, 30_271)
+        XCTAssertEqual(coverage.sourceCount, 1_084)
         let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
         XCTAssertEqual(bwxt.publicStatus, .public)
         XCTAssertEqual(bwxt.ticker, "BWXT")
@@ -136,6 +144,8 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertNotNil(try database.entity(id: "reactor_design:natrium"))
         XCTAssertNotNil(try database.entity(id: NEIComponentMapSeedDataset.sourceEntityID))
         XCTAssertNotNil(try database.entity(id: IAEAPRISSeedDataset.sourceEntityID))
+        XCTAssertNotNil(try database.entity(id: ASMENQA1CertificationSeedDataset.sourceEntityID))
+        XCTAssertTrue(try database.certifications().contains { $0.id == ASMENQA1CertificationSeedDataset.certificationID })
         XCTAssertTrue(try database.components().contains { $0.id == "component:nei-reactor-coolant-pump" })
         XCTAssertTrue(try database.components().contains { $0.id == "component:nei-large-forgings" })
 
@@ -200,6 +210,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(neiComponentSearch.contains { $0.componentID == "component:nei-reactor-coolant-pump" })
         let prisSearch = try database.searchCatalog("IAEA PRIS")
         XCTAssertTrue(prisSearch.contains { $0.category == .source && $0.relationshipID?.hasPrefix("rel:iaea-pris:") == true })
+        let nqa1SourceSearch = try database.searchCatalog("Nuclear Quality Assurance")
+        XCTAssertTrue(nqa1SourceSearch.contains { $0.category == .source && $0.relationshipID == "rel:asme-nqa1:certification-program" })
+        let nqa1CertificationSearch = try database.searchCatalog("Quality Program Certificate")
+        XCTAssertTrue(nqa1CertificationSearch.contains { $0.certificationID == ASMENQA1CertificationSeedDataset.certificationID })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
@@ -215,6 +229,7 @@ final class GraphStoreTests: XCTestCase {
         let secMatchesURL = packageRoot.appendingPathComponent("data/public/sec_company_ticker_matches.csv")
         let nrcInspectionsURL = packageRoot.appendingPathComponent("data/public/nrc_vendor_inspection_reports.csv")
         let asmeCertificatesURL = packageRoot.appendingPathComponent("data/public/asme_nuclear_certificates.csv")
+        let asmeNQA1URL = packageRoot.appendingPathComponent("data/public/asme_nqa1_certification_program.csv")
         let reactorProjectRelationshipsURL = packageRoot.appendingPathComponent("data/public/reactor_project_relationships.csv")
         let neiComponentMapURL = packageRoot.appendingPathComponent("data/public/nei_component_map.csv")
         let iaeaPRISProjectReferencesURL = packageRoot.appendingPathComponent("data/public/iaea_pris_project_references.csv")
@@ -225,6 +240,7 @@ final class GraphStoreTests: XCTestCase {
         let secMatches = try String(contentsOf: secMatchesURL, encoding: .utf8)
         let nrcInspections = try String(contentsOf: nrcInspectionsURL, encoding: .utf8)
         let asmeCertificates = try String(contentsOf: asmeCertificatesURL, encoding: .utf8)
+        let asmeNQA1 = try String(contentsOf: asmeNQA1URL, encoding: .utf8)
         let reactorProjectRelationships = try String(contentsOf: reactorProjectRelationshipsURL, encoding: .utf8)
         let neiComponentMap = try String(contentsOf: neiComponentMapURL, encoding: .utf8)
         let iaeaPRISProjectReferences = try String(contentsOf: iaeaPRISProjectReferencesURL, encoding: .utf8)
@@ -273,6 +289,9 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(asmeCertificates.contains("company:westinghouse-electric-company-llc,Westinghouse Electric Company LLC,Westinghouse Electric Company LLC,USA,certification:asme-n,N,Nuclear Components,N-1149"))
         XCTAssertTrue(asmeCertificates.contains("company:curtiss-wright,Curtiss-Wright,Curtiss-Wright Flow Control Corporation,USA,certification:asme-nv,NV,Nuclear Safety Relief Valves,N-1949"))
         XCTAssertTrue(asmeCertificates.contains("https://caconnect.asme.org/directory"))
+        XCTAssertGreaterThanOrEqual(asmeNQA1.split(whereSeparator: \.isNewline).count, 2)
+        XCTAssertTrue(asmeNQA1.contains("certification:asme-nqa-1-quality-program-certificate,ASME NQA-1 Quality Program Certificate,ASME"))
+        XCTAssertTrue(asmeNQA1.contains("https://www.asme.org/certification-accreditation/nuclear-quality-assurance-nqa1-certification"))
         XCTAssertGreaterThanOrEqual(reactorProjectRelationships.split(whereSeparator: \.isNewline).count, 26)
         XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:vogtle-unit-3,Vogtle Unit 3,uses_reactor_design,reactor_design:ap1000"))
         XCTAssertTrue(reactorProjectRelationships.contains("company:doosan-enerbility,Doosan Enerbility,participates_in_project,reactor_project:vogtle-unit-3"))
