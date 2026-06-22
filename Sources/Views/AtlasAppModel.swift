@@ -136,6 +136,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var exportedURLs: [URL] = []
 
     public let database: AtlasDatabase
+    private var researchMinimumConfidence: Int?
 
     public init(database: AtlasDatabase) {
         self.database = database
@@ -185,12 +186,23 @@ public final class AtlasAppModel: ObservableObject {
         graph = try database.loadGraph(filters: activeFilters)
     }
 
-    public func applyFilters() {
+    public func refreshSearchResults() {
+        do {
+            searchResults = try database.searchEntities(searchQuery)
+            catalogSearchResults = try database.searchCatalog(searchQuery)
+        } catch {
+            report(error)
+        }
+    }
+
+    public func applyFilters(refreshResearch: Bool = false) {
         do {
             searchResults = try database.searchEntities(searchQuery)
             catalogSearchResults = try database.searchCatalog(searchQuery)
             try reloadGraph()
-            try refreshResearchViews()
+            if refreshResearch || researchMinimumConfidence != filters.minimumConfidence {
+                try refreshResearchViews()
+            }
             statusMessage = "\(graph.stats.nodeCount) nodes, \(graph.stats.edgeCount) edges"
         } catch {
             report(error)
@@ -199,7 +211,12 @@ public final class AtlasAppModel: ObservableObject {
 
     public func applyGraphEdgeLimit(_ edgeLimit: GraphEdgeLimit) {
         filters.edgeLimit = edgeLimit
-        applyFilters()
+        do {
+            try reloadGraph()
+            statusMessage = "\(graph.stats.nodeCount) nodes, \(graph.stats.edgeCount) edges"
+        } catch {
+            report(error)
+        }
     }
 
     public func openSearchResult(_ result: AtlasSearchResult) {
@@ -241,6 +258,7 @@ public final class AtlasAppModel: ObservableObject {
     public func selectNode(id: String) {
         do {
             selectedEntity = try database.entity(id: id)
+            filters.selectedEntityID = selectedEntity?.id
             selectedRelationship = nil
             evidenceDetails = []
             selectedEntityEvidenceDetails = try database.entityEvidenceDetails(entityID: id)
@@ -253,13 +271,13 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func focusNode(id: String) {
-        selectNode(id: id)
         filters.selectedEntityID = id
-        applyFilters()
+        selectNode(id: id)
     }
 
     public func selectEdge(id: String) {
         do {
+            filters.selectedEntityID = nil
             selectedRelationship = try database.relationship(id: id)
             selectedEntity = nil
             selectedEntityRelationships = []
@@ -384,6 +402,14 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func refreshResearchViews() throws {
+        try refreshPublicEquityCandidates()
+        componentBottlenecks = try database.componentBottleneckSummaries(minimumConfidence: filters.minimumConfidence)
+        countryExposures = try database.countryExposureSummaries(minimumConfidence: filters.minimumConfidence)
+        duplicateCandidates = try database.duplicateEntityCandidates()
+        researchMinimumConfidence = filters.minimumConfidence
+    }
+
+    public func refreshPublicEquityCandidates() throws {
         let bounds = try publicEquityMarketCapBounds()
         publicEquityCandidates = try database.publicEquityCandidates(
             minimumConfidence: filters.minimumConfidence,
@@ -392,14 +418,11 @@ public final class AtlasAppModel: ObservableObject {
             requiresQualifiedSource: publicEquityRequiresQualifiedSource,
             componentQuery: publicEquityComponentQuery
         )
-        componentBottlenecks = try database.componentBottleneckSummaries(minimumConfidence: filters.minimumConfidence)
-        countryExposures = try database.countryExposureSummaries(minimumConfidence: filters.minimumConfidence)
-        duplicateCandidates = try database.duplicateEntityCandidates()
     }
 
     public func applyPublicEquityFilters() {
         do {
-            try refreshResearchViews()
+            try refreshPublicEquityCandidates()
             statusMessage = "Updated public equity research list"
         } catch {
             report(error)
@@ -450,7 +473,6 @@ public final class AtlasAppModel: ObservableObject {
         do {
             try database.addOrUpdateWatchlist(entityID: entityID, thesisNote: thesisNote, openQuestions: openQuestions, tags: tags)
             try refreshWatchlist()
-            try refreshResearchViews()
             statusMessage = "Saved watchlist note"
         } catch {
             report(error)

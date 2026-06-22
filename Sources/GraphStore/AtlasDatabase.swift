@@ -765,22 +765,6 @@ public final class AtlasDatabase: @unchecked Sendable {
 
     public func relationshipSummaries(entityID: String) throws -> [RelationshipSummary] {
         try dbQueue.read { db in
-            let entityRows = try Row.fetchAll(db, sql: "SELECT * FROM entities")
-            let componentRows = try Row.fetchAll(db, sql: "SELECT * FROM components")
-            let certificationRows = try Row.fetchAll(db, sql: "SELECT * FROM certifications")
-            let entities = Dictionary(uniqueKeysWithValues: entityRows.map { row -> (String, Entity) in
-                let entity = Self.entity(from: row)
-                return (entity.id, entity)
-            })
-            let components = Dictionary(uniqueKeysWithValues: componentRows.map { row -> (String, Component) in
-                let component = Self.component(from: row)
-                return (component.id, component)
-            })
-            let certifications = Dictionary(uniqueKeysWithValues: certificationRows.map { row -> (String, Certification) in
-                let certification = Self.certification(from: row)
-                return (certification.id, certification)
-            })
-
             let rows = try Row.fetchAll(db, sql: """
                 SELECT r.*, COUNT(e.id) AS evidence_count, COALESCE(MAX(s.trust_level), 0) AS best_source_trust
                 FROM relationships r
@@ -790,9 +774,34 @@ public final class AtlasDatabase: @unchecked Sendable {
                 GROUP BY r.id
                 ORDER BY r.confidence_score DESC, best_source_trust DESC
                 """, arguments: [entityID, entityID])
+            let relationships = rows.map(Self.relationship(from:))
 
-            return rows.compactMap { row in
-                let relationship = Self.relationship(from: row)
+            var entityIDs: Set<String> = [entityID]
+            var componentIDs: Set<String> = []
+            var certificationIDs: Set<String> = []
+            for relationship in relationships {
+                if relationship.subjectEntityID == entityID {
+                    if let objectEntityID = relationship.objectEntityID {
+                        entityIDs.insert(objectEntityID)
+                    }
+                    if let objectComponentID = relationship.objectComponentID {
+                        componentIDs.insert(objectComponentID)
+                    }
+                    if let objectCertificationID = relationship.objectCertificationID {
+                        certificationIDs.insert(objectCertificationID)
+                    }
+                } else {
+                    entityIDs.insert(relationship.subjectEntityID)
+                }
+            }
+
+            let entities = try Self.fetchEntityDictionary(db: db, ids: entityIDs)
+            let components = try Self.fetchComponentDictionary(db: db, ids: componentIDs)
+            let certifications = try Self.fetchCertificationDictionary(db: db, ids: certificationIDs)
+
+            return zip(rows, relationships).compactMap { pair in
+                let row = pair.0
+                let relationship = pair.1
                 let outgoing = relationship.subjectEntityID == entityID
                 let target = outgoing
                     ? Self.targetSummary(relationship: relationship, entities: entities, components: components, certifications: certifications)
@@ -1568,7 +1577,10 @@ public final class AtlasDatabase: @unchecked Sendable {
     public func searchEntities(_ query: String, limit: Int = 20) throws -> [Entity] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return try entities().prefix(limit).map { $0 }
+            return try dbQueue.read { db in
+                try Row.fetchAll(db, sql: "SELECT * FROM entities ORDER BY canonical_name LIMIT ?", arguments: [limit])
+                    .map(Self.entity(from:))
+            }
         }
 
         let terms = trimmed
@@ -1734,25 +1746,29 @@ public final class AtlasDatabase: @unchecked Sendable {
             let componentRows = try Row.fetchAll(db, sql: "SELECT * FROM components")
             let certificationRows = try Row.fetchAll(db, sql: "SELECT * FROM certifications")
             let relationships = try Row.fetchAll(db, sql: """
-                SELECT r.*, COUNT(e.id) AS evidence_count,
-                       GROUP_CONCAT(DISTINCT s.title) AS source_titles
+                SELECT r.*, COUNT(e.id) AS evidence_count
                 FROM relationships r
                 LEFT JOIN evidence e ON e.relationship_id = r.id
-                LEFT JOIN sources s ON s.id = e.source_id
                 GROUP BY r.id
                 ORDER BY r.confidence_score DESC
                 """)
-            let relationshipSearchRows = try Row.fetchAll(db, sql: """
-                SELECT r.id AS relationship_id,
-                       GROUP_CONCAT(DISTINCT s.title || ' ' || s.publisher || ' ' || COALESCE(e.quote, '')) AS source_text
-                FROM relationships r
-                LEFT JOIN evidence e ON e.relationship_id = r.id
-                LEFT JOIN sources s ON s.id = e.source_id
-                GROUP BY r.id
-                """)
-            let relationshipSearchText = Dictionary(uniqueKeysWithValues: relationshipSearchRows.map { row in
-                (row["relationship_id"] as String, row["source_text"] as String? ?? "")
-            })
+            let query = filters.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let relationshipSearchText: [String: String]
+            if query.isEmpty {
+                relationshipSearchText = [:]
+            } else {
+                let relationshipSearchRows = try Row.fetchAll(db, sql: """
+                    SELECT r.id AS relationship_id,
+                           GROUP_CONCAT(DISTINCT s.title || ' ' || s.publisher || ' ' || COALESCE(e.quote, '')) AS source_text
+                    FROM relationships r
+                    LEFT JOIN evidence e ON e.relationship_id = r.id
+                    LEFT JOIN sources s ON s.id = e.source_id
+                    GROUP BY r.id
+                    """)
+                relationshipSearchText = Dictionary(uniqueKeysWithValues: relationshipSearchRows.map { row in
+                    (row["relationship_id"] as String, row["source_text"] as String? ?? "")
+                })
+            }
 
             let entities = Dictionary(uniqueKeysWithValues: entityRows.map { row in
                 let entity = Self.entity(from: row)
@@ -1770,12 +1786,10 @@ public final class AtlasDatabase: @unchecked Sendable {
             var nodesByID: [String: GraphNode] = [:]
             var edges: [GraphEdge] = []
             var hidden = 0
-            let query = filters.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
             for row in relationships {
                 let relationship = Self.relationship(from: row)
                 let evidenceCount: Int = row["evidence_count"]
-                let sourceTitles = Self.csvList(row["source_titles"] as String?)
                 guard relationship.confidenceScore >= filters.minimumConfidence else {
                     hidden += 1
                     continue
@@ -1851,7 +1865,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                     confidenceScore: relationship.confidenceScore,
                     confidenceTier: relationship.confidenceTier,
                     sourceCount: evidenceCount,
-                    sourceTitles: sourceTitles,
+                    sourceTitles: [],
                     isInferred: relationship.predicate == .likelyRelatedTo,
                     hasUnsupportedDemoWarning: relationship.relationshipScope == "demo" && evidenceCount == 0
                 ))
@@ -1861,7 +1875,16 @@ public final class AtlasDatabase: @unchecked Sendable {
             hidden += edges.count - pruned.edges.count
             let limited = Self.limitGraph(nodes: pruned.nodes, edges: pruned.edges, filters: filters)
             hidden += pruned.edges.count - limited.edges.count
-            return (limited.nodes, limited.edges, hidden)
+            let sourceTitlesByRelationshipID = try Self.fetchSourceTitlesByRelationshipID(
+                db: db,
+                relationshipIDs: limited.edges.map(\.id)
+            )
+            let visibleEdges = limited.edges.map { edge in
+                var copy = edge
+                copy.sourceTitles = sourceTitlesByRelationshipID[edge.id] ?? []
+                return copy
+            }
+            return (limited.nodes, visibleEdges, hidden)
         }
 
         let cached = layoutCache[filters.filterHash] ?? [:]
@@ -2722,6 +2745,71 @@ private extension AtlasDatabase {
             description: row["description"],
             sourceURL: sourceURL.flatMap(URL.init(string:))
         )
+    }
+
+    private static func placeholders(count: Int) -> String {
+        Array(repeating: "?", count: count).joined(separator: ", ")
+    }
+
+    private static func fetchEntityDictionary(db: Database, ids: Set<String>) throws -> [String: Entity] {
+        guard !ids.isEmpty else { return [:] }
+        let sortedIDs = ids.sorted()
+        let rows = try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM entities WHERE id IN (\(placeholders(count: sortedIDs.count)))",
+            arguments: StatementArguments(sortedIDs)
+        )
+        return Dictionary(uniqueKeysWithValues: rows.map { row -> (String, Entity) in
+            let entity = Self.entity(from: row)
+            return (entity.id, entity)
+        })
+    }
+
+    private static func fetchComponentDictionary(db: Database, ids: Set<String>) throws -> [String: Component] {
+        guard !ids.isEmpty else { return [:] }
+        let sortedIDs = ids.sorted()
+        let rows = try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM components WHERE id IN (\(placeholders(count: sortedIDs.count)))",
+            arguments: StatementArguments(sortedIDs)
+        )
+        return Dictionary(uniqueKeysWithValues: rows.map { row -> (String, Component) in
+            let component = Self.component(from: row)
+            return (component.id, component)
+        })
+    }
+
+    private static func fetchCertificationDictionary(db: Database, ids: Set<String>) throws -> [String: Certification] {
+        guard !ids.isEmpty else { return [:] }
+        let sortedIDs = ids.sorted()
+        let rows = try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM certifications WHERE id IN (\(placeholders(count: sortedIDs.count)))",
+            arguments: StatementArguments(sortedIDs)
+        )
+        return Dictionary(uniqueKeysWithValues: rows.map { row -> (String, Certification) in
+            let certification = Self.certification(from: row)
+            return (certification.id, certification)
+        })
+    }
+
+    private static func fetchSourceTitlesByRelationshipID(db: Database, relationshipIDs: [String]) throws -> [String: [String]] {
+        guard !relationshipIDs.isEmpty else { return [:] }
+        let uniqueIDs = Array(Set(relationshipIDs)).sorted()
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT e.relationship_id, GROUP_CONCAT(DISTINCT s.title) AS source_titles
+                FROM evidence e
+                JOIN sources s ON s.id = e.source_id
+                WHERE e.relationship_id IN (\(placeholders(count: uniqueIDs.count)))
+                GROUP BY e.relationship_id
+                """,
+            arguments: StatementArguments(uniqueIDs)
+        )
+        return Dictionary(uniqueKeysWithValues: rows.map { row in
+            (row["relationship_id"] as String, Self.csvList(row["source_titles"] as String?))
+        })
     }
 
     static func source(from row: Row) -> SourceDocument {

@@ -22,7 +22,7 @@ struct SidebarView: View {
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { model.applyFilters() }
                         .onChange(of: model.searchQuery) {
-                            model.applyFilters()
+                            model.refreshSearchResults()
                         }
                     if model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !model.searchResults.isEmpty {
                         ForEach(model.searchResults.prefix(6)) { entity in
@@ -88,9 +88,12 @@ struct SidebarView: View {
                             get: { Double(model.filters.minimumConfidence) },
                             set: {
                                 model.filters.minimumConfidence = Int($0)
-                                model.applyFilters()
                             }
-                        ), in: 0...100, step: 5)
+                        ), in: 0...100, step: 5) { editing in
+                            if !editing {
+                                model.applyFilters(refreshResearch: true)
+                            }
+                        }
                     }
                     Toggle("Show inferred links", isOn: Binding(
                         get: { model.filters.includeInferred },
