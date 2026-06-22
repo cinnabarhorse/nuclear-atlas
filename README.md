@@ -17,6 +17,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Optional manually entered market-cap metadata, qualified-source filtering, and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges.
+- SEC public company ticker/exchange enrichment for direct ANS supplier matches, modeled as source-backed metadata rather than live financial data.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
 
@@ -57,7 +58,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, and manifest CSV/JSON files.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, and SEC ticker-match files.
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.

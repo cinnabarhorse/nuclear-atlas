@@ -56,6 +56,10 @@ final class AtlasAppModelTests: XCTestCase {
         model.publicEquityRequiresQualifiedSource = true
         model.applyPublicEquityFilters()
         XCTAssertTrue(model.publicEquityCandidates.isEmpty)
+
+        model.publicEquityMinimumMarketCapMillions = ""
+        model.applyPublicEquityFilters()
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
     }
 
     func testCompanySelectionLoadsEvidenceSortedByStrength() throws {

@@ -27,17 +27,34 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(publicSeedRelationships, PublicSeedDataset.minimumRelationshipCount)
+        let publicMarketRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [PublicMarketSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(publicMarketRelationships, PublicMarketSeedDataset.minimumRelationshipCount)
+        let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
+        XCTAssertEqual(bwxt.publicStatus, .public)
+        XCTAssertEqual(bwxt.ticker, "BWXT")
+        XCTAssertEqual(bwxt.exchange, "NYSE")
+        XCTAssertNotNil(try database.entity(id: "security:bwxt-listed-security"))
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
         XCTAssertGreaterThan(graph.edges.count, 0)
-        XCTAssertLessThanOrEqual(graph.edges.count, 900)
+        XCTAssertLessThanOrEqual(graph.edges.count, 450)
         XCTAssertGreaterThan(graph.stats.hiddenCount, 20_000)
         let citedEdge = try XCTUnwrap(graph.edges.first { $0.id == "rel:demo:atlas-forge-large-forgings" })
         XCTAssertTrue(citedEdge.sourceTitles.contains("Synthetic demo data - not a public supplier claim"))
 
         let search = try database.searchEntities("Atlas Forge")
         XCTAssertEqual(search.first?.canonicalName, "Atlas Forge Works")
+        let tickerSearch = try database.searchEntities("BWXT")
+        XCTAssertEqual(tickerSearch.first?.id, "company:bwx-technologies-inc")
+        let tickerCatalogSearch = try database.searchCatalog("BWXT")
+        XCTAssertEqual(tickerCatalogSearch.first?.entityID, "company:bwx-technologies-inc")
         let supplierSearch = try database.searchEntities("Westinghouse Electric Co. LLC")
         XCTAssertTrue(supplierSearch.contains { $0.id == "company:westinghouse-electric-co-llc" })
         let supplierGraph = try database.loadGraph(filters: GraphFilters(searchQuery: "Westinghouse Electric Co. LLC"))
@@ -55,10 +72,12 @@ final class GraphStoreTests: XCTestCase {
         let categoriesURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_categories.csv")
         let relationshipsURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_company_categories.csv")
         let manifestURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_manifest.json")
+        let secMatchesURL = packageRoot.appendingPathComponent("data/public/sec_company_ticker_matches.csv")
         let companies = try String(contentsOf: companiesURL, encoding: .utf8)
         let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
         let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
         let manifest = try String(contentsOf: manifestURL, encoding: .utf8)
+        let secMatches = try String(contentsOf: secMatchesURL, encoding: .utf8)
 
         XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
         XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
@@ -74,6 +93,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(categories.contains("component:ans-bg-3111,Waste Management Services"))
         XCTAssertTrue(relationships.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
         XCTAssertTrue(relationships.contains("source:ans:bg:profile-509,https://www.ans.org/news/bg/companies/profile-509"))
+        XCTAssertGreaterThanOrEqual(secMatches.split(whereSeparator: \.isNewline).count, 17)
+        XCTAssertTrue(secMatches.contains("company:bwx-technologies-inc,\"BWX Technologies, Inc.\",security:bwxt-listed-security"))
+        XCTAssertTrue(secMatches.contains("company:centrus-energy-corp,Centrus Energy Corp.,security:leu-listed-security"))
+        XCTAssertTrue(secMatches.contains("https://www.sec.gov/files/company_tickers_exchange.json"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
@@ -209,6 +232,7 @@ final class GraphStoreTests: XCTestCase {
         })
 
         let candidates = try database.publicEquityCandidates(minimumConfidence: 50)
+        XCTAssertFalse(candidates.contains { $0.entity.entityType == .security })
         let atlas = try XCTUnwrap(candidates.first { $0.entity.id == "company:atlas-forge-works" })
         XCTAssertEqual(atlas.entity.ticker, "AFW")
         XCTAssertEqual(atlas.entity.manualMarketCapUSD, 2_400_000_000)
@@ -226,7 +250,12 @@ final class GraphStoreTests: XCTestCase {
         let recentEvidence = try database.recentEvidence(entityID: "company:atlas-forge-works", limit: 2)
         XCTAssertTrue(recentEvidence.contains { $0.source.id == "source:demo:synthetic-not-public-fact" })
 
-        XCTAssertTrue(try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true).isEmpty)
+        let secQualifiedCandidates = try database.publicEquityCandidates(minimumConfidence: 50, requiresQualifiedSource: true)
+        let bwxt = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:bwx-technologies-inc" })
+        XCTAssertEqual(bwxt.entity.ticker, "BWXT")
+        XCTAssertGreaterThanOrEqual(bwxt.qualifiedSourceCount, 1)
+        XCTAssertTrue(bwxt.componentNames.contains("Carbon Steel, Seamless"))
+        XCTAssertFalse(bwxt.componentNames.contains("Seamless"))
 
         let nrcDraft = ClaimDraft(
             id: "draft:nrc-qualified-source",

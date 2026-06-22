@@ -17,6 +17,15 @@ final class UtilitiesTests: XCTestCase {
         XCTAssertEqual(URLNormalizer.normalize("example.com/")?.absoluteString, "https://example.com")
     }
 
+    func testDateParsingUsesStableUTCDayStrings() throws {
+        let day = try XCTUnwrap(DateParsing.parse("2026-06-22"))
+        XCTAssertEqual(DateParsing.requiredString(day), "2026-06-22")
+        XCTAssertEqual(DateParsing.string(day), "2026-06-22")
+
+        let timestamp = try XCTUnwrap(DateParsing.parse("2026-06-22T13:14:15Z"))
+        XCTAssertEqual(DateParsing.requiredString(timestamp), "2026-06-22")
+    }
+
     func testOpenNuclearSupplySchemaCoversDataPackageAndInvestorFields() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

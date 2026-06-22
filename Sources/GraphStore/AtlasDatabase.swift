@@ -281,16 +281,28 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: ["public_seed"]
             ) ?? 0
         }
+        let publicMarketRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [PublicMarketSeedDataset.scope]
+            ) ?? 0
+        }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
         let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
-        guard shouldSeedDemo || shouldSeedPublicDirectory else { return }
+        let shouldSeedPublicMarket = isFirstSeed || publicMarketRelationshipCount < PublicMarketSeedDataset.minimumRelationshipCount
+        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
             let publicSeed = shouldSeedPublicDirectory ? PublicSeedDataset.make() : nil
+            let publicMarketSeed = shouldSeedPublicMarket ? PublicMarketSeedDataset.make() : nil
             if shouldSeedPublicDirectory {
                 try Self.clearGeneratedPublicSeed(db)
+            }
+            if shouldSeedPublicMarket {
+                try Self.clearGeneratedPublicMarketSeed(db)
             }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
@@ -307,10 +319,16 @@ public final class AtlasDatabase: @unchecked Sendable {
             for source in publicSeed?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
+            for source in publicMarketSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
             for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for entity in publicSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in publicMarketSeed?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for relationship in demo?.relationships ?? [] {
@@ -319,10 +337,16 @@ public final class AtlasDatabase: @unchecked Sendable {
             for relationship in publicSeed?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
+            for relationship in publicMarketSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
             for evidence in demo?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             for evidence in publicSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in publicMarketSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
@@ -488,13 +512,13 @@ public final class AtlasDatabase: @unchecked Sendable {
                              OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
                            THEN 1 ELSE 0
                        END) AS qualified_source_count,
-                       GROUP_CONCAT(DISTINCT c.name) AS component_names
+                       GROUP_CONCAT(c.name, char(31)) AS component_names
                 FROM entities e
                 JOIN relationships r ON r.subject_entity_id = e.id OR r.object_entity_id = e.id
                 LEFT JOIN components c ON c.id = r.object_component_id
                 LEFT JOIN evidence ev ON ev.relationship_id = r.id
                 LEFT JOIN sources s ON s.id = ev.source_id
-                WHERE e.public_status = 'public' AND r.confidence_score >= ?
+                WHERE e.entity_type = 'company' AND e.public_status = 'public' AND r.confidence_score >= ?
                   AND (? IS NULL OR e.manual_market_cap_usd >= ?)
                   AND (? IS NULL OR e.manual_market_cap_usd <= ?)
                 GROUP BY e.id
@@ -512,7 +536,9 @@ public final class AtlasDatabase: @unchecked Sendable {
 
             return rows.map { row in
                 let components = (row["component_names"] as String?)
-                    .map { $0.split(separator: ",").map { String($0) }.sorted() } ?? []
+                    .map { names in
+                        Array(Set(names.split(separator: "\u{1F}").map(String.init))).sorted()
+                    } ?? []
                 return PublicEquityCandidate(
                     entity: Self.entity(from: row),
                     relationshipCount: row["relationship_count"],
@@ -578,7 +604,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                     FROM entity_search
                     JOIN entities ON entities.id = entity_search.entity_id
                     WHERE entity_search MATCH ?
-                    ORDER BY rank
+                    ORDER BY CASE entities.entity_type
+                        WHEN 'company' THEN 0
+                        WHEN 'subsidiary' THEN 1
+                        WHEN 'security' THEN 2
+                        ELSE 3
+                    END, rank
                     LIMIT ?
                     """, arguments: [terms, limit])
                 return rows.map(Self.entity(from:))
@@ -587,7 +618,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                 let rows = try Row.fetchAll(db, sql: """
                     SELECT * FROM entities
                     WHERE canonical_name LIKE ? OR ticker LIKE ? OR description LIKE ?
-                    ORDER BY canonical_name
+                    ORDER BY CASE entity_type
+                        WHEN 'company' THEN 0
+                        WHEN 'subsidiary' THEN 1
+                        WHEN 'security' THEN 2
+                        ELSE 3
+                    END, canonical_name
                     LIMIT ?
                     """, arguments: [like, like, like, limit])
                 return rows.map(Self.entity(from:))
@@ -608,6 +644,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                 WHERE canonical_name LIKE ? OR ticker LIKE ? OR exchange LIKE ? OR description LIKE ?
                    OR nuclear_exposure_note LIKE ? OR investability_note LIKE ? OR open_questions LIKE ?
                 ORDER BY
+                  CASE entity_type
+                    WHEN 'company' THEN 0
+                    WHEN 'subsidiary' THEN 1
+                    WHEN 'security' THEN 2
+                    ELSE 3
+                  END,
                   CASE WHEN canonical_name LIKE ? THEN 0 ELSE 1 END,
                   canonical_name
                 LIMIT ?
@@ -1228,6 +1270,36 @@ private extension AtlasDatabase {
             """)
     }
 
+    static func clearGeneratedPublicMarketSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [PublicMarketSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [PublicMarketSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """, arguments: [PublicMarketSeedDataset.sourceID])
+        try db.execute(sql: """
+            DELETE FROM entities
+            WHERE entity_type = 'security'
+              AND id LIKE 'security:%-listed-security'
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships
+                  WHERE relationships.subject_entity_id = entities.id
+                     OR relationships.object_entity_id = entities.id
+              )
+            """)
+    }
+
     static func insertEntity(_ entity: Entity, db: Database) throws {
         let now = DateParsing.requiredString(Date())
         try db.execute(sql: """
@@ -1241,7 +1313,10 @@ private extension AtlasDatabase {
                 entity_type = excluded.entity_type,
                 country_code = COALESCE(excluded.country_code, entities.country_code),
                 website_url = COALESCE(excluded.website_url, entities.website_url),
-                public_status = excluded.public_status,
+                public_status = CASE
+                    WHEN excluded.public_status = 'unknown' THEN entities.public_status
+                    ELSE excluded.public_status
+                END,
                 ticker = COALESCE(excluded.ticker, entities.ticker),
                 exchange = COALESCE(excluded.exchange, entities.exchange),
                 parent_entity_id = COALESCE(excluded.parent_entity_id, entities.parent_entity_id),

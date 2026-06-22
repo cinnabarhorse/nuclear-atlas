@@ -30,35 +30,42 @@ public struct ForceLayoutEngine: Sendable {
         guard !nodes.isEmpty else { return [] }
 
         let sortedIDs = nodes.map(\.id).sorted()
-        var positions: [String: GraphPosition] = [:]
+        let indexByID = Dictionary(uniqueKeysWithValues: sortedIDs.enumerated().map { ($0.element, $0.offset) })
+        var positions = Array(repeating: GraphPosition(x: 0, y: 0), count: sortedIDs.count)
         for (index, id) in sortedIDs.enumerated() {
             if let cached = cachedPositions[id] {
-                positions[id] = cached
+                positions[index] = cached
                 continue
             }
             let angle = (Double(index) / Double(max(sortedIDs.count, 1))) * .pi * 2
             let hashNudge = Double(Slug.stableHash(id) % 10_000) / 10_000.0
             let radius = canvasRadius * (0.35 + hashNudge * 0.45)
-            positions[id] = GraphPosition(x: cos(angle) * radius, y: sin(angle) * radius)
+            positions[index] = GraphPosition(x: cos(angle) * radius, y: sin(angle) * radius)
         }
+        let indexedEdges = edges.compactMap { edge -> (source: Int, target: Int)? in
+            guard let source = indexByID[edge.sourceID], let target = indexByID[edge.targetID] else { return nil }
+            return (source, target)
+        }
+        let selectedIndex = selectedNodeID.flatMap { indexByID[$0] }
 
         let iterationCount: Int
         if nodes.count > 900 {
             iterationCount = min(iterations, 18)
         } else if nodes.count > 450 {
             iterationCount = min(iterations, 35)
+        } else if nodes.count > 300 {
+            iterationCount = min(iterations, 32)
         } else {
             iterationCount = iterations
         }
 
         for _ in 0..<iterationCount {
-            var deltas = Dictionary(uniqueKeysWithValues: sortedIDs.map { ($0, GraphPosition(x: 0, y: 0)) })
+            var deltas = Array(repeating: GraphPosition(x: 0, y: 0), count: sortedIDs.count)
 
             for i in 0..<sortedIDs.count {
                 for j in (i + 1)..<sortedIDs.count {
-                    let aID = sortedIDs[i]
-                    let bID = sortedIDs[j]
-                    guard let a = positions[aID], let b = positions[bID] else { continue }
+                    let a = positions[i]
+                    let b = positions[j]
                     var dx = a.x - b.x
                     let dy = a.y - b.y
                     var distance = sqrt(dx * dx + dy * dy)
@@ -69,58 +76,63 @@ public struct ForceLayoutEngine: Sendable {
                     let force = repulsion / (distance * distance)
                     let nx = dx / distance
                     let ny = dy / distance
-                    deltas[aID]?.x += nx * force
-                    deltas[aID]?.y += ny * force
-                    deltas[bID]?.x -= nx * force
-                    deltas[bID]?.y -= ny * force
+                    deltas[i].x += nx * force
+                    deltas[i].y += ny * force
+                    deltas[j].x -= nx * force
+                    deltas[j].y -= ny * force
 
                     if distance < collisionPadding {
                         let push = (collisionPadding - distance) * 0.5
-                        deltas[aID]?.x += nx * push
-                        deltas[aID]?.y += ny * push
-                        deltas[bID]?.x -= nx * push
-                        deltas[bID]?.y -= ny * push
+                        deltas[i].x += nx * push
+                        deltas[i].y += ny * push
+                        deltas[j].x -= nx * push
+                        deltas[j].y -= ny * push
                     }
                 }
             }
 
-            for edge in edges {
-                guard let a = positions[edge.sourceID], let b = positions[edge.targetID] else { continue }
+            for edge in indexedEdges {
+                let a = positions[edge.source]
+                let b = positions[edge.target]
                 let dx = b.x - a.x
                 let dy = b.y - a.y
                 let distance = max(0.01, sqrt(dx * dx + dy * dy))
                 let displacement = (distance - springLength) * springStrength
                 let nx = dx / distance
                 let ny = dy / distance
-                deltas[edge.sourceID]?.x += nx * displacement
-                deltas[edge.sourceID]?.y += ny * displacement
-                deltas[edge.targetID]?.x -= nx * displacement
-                deltas[edge.targetID]?.y -= ny * displacement
+                deltas[edge.source].x += nx * displacement
+                deltas[edge.source].y += ny * displacement
+                deltas[edge.target].x -= nx * displacement
+                deltas[edge.target].y -= ny * displacement
             }
 
-            for id in sortedIDs where id != selectedNodeID {
-                guard let delta = deltas[id], var position = positions[id] else { continue }
+            for index in positions.indices where index != selectedIndex {
+                let delta = deltas[index]
+                var position = positions[index]
                 position.x += max(-18, min(18, delta.x))
                 position.y += max(-18, min(18, delta.y))
                 position.x = max(-canvasRadius, min(canvasRadius, position.x))
                 position.y = max(-canvasRadius, min(canvasRadius, position.y))
-                positions[id] = position
+                positions[index] = position
             }
 
-            if let selectedNodeID {
-                positions[selectedNodeID] = GraphPosition(x: 0, y: 0)
+            if let selectedIndex {
+                positions[selectedIndex] = GraphPosition(x: 0, y: 0)
             }
         }
 
-        let degrees = edges.reduce(into: [String: Int]()) { partialResult, edge in
-            partialResult[edge.sourceID, default: 0] += 1
-            partialResult[edge.targetID, default: 0] += 1
+        var degrees = Array(repeating: 0, count: sortedIDs.count)
+        for edge in indexedEdges {
+            degrees[edge.source] += 1
+            degrees[edge.target] += 1
         }
 
         return nodes.map { node in
             var copy = node
-            copy.position = positions[node.id] ?? .init(x: 0, y: 0)
-            copy.degree = degrees[node.id, default: 0]
+            if let index = indexByID[node.id] {
+                copy.position = positions[index]
+                copy.degree = degrees[index]
+            }
             copy.isSelected = node.id == selectedNodeID
             return copy
         }

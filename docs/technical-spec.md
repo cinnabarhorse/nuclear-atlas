@@ -14,7 +14,7 @@
 ## Architecture
 
 - `Sources/CoreModels`: plain Swift value models and enums for entities, relationships, evidence, sources, imports, confidence tiers, and watchlist data.
-- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, public equity candidates with optional manual market-cap and qualified-source filters, and exports.
+- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS and SEC metadata seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, public equity candidates with optional manual market-cap and qualified-source filters, and exports.
 - `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, BFS pathfinder for entity-to-entity and entity-to-component graph targets, and centrality scoring.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
 - `Sources/DataSources`: NRC, SEC EDGAR, ASME, and ANS adapter stubs with no automated scraping.
@@ -35,7 +35,7 @@ The store uses deterministic text IDs and migrations for:
 - `watchlist_items`
 - `entity_search` via SQLite FTS5
 
-Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the default graph snapshot is capped for rendering while search, profiles, inspectors, exports, and database queries still use the full local store.
+Validation rules enforce evidence coverage for non-demo relationships and required source metadata. Demo records are explicitly scoped as demo data. The public ANS seed stores directory profile sources and `listed_capability` evidence for its category relationships; the SEC metadata seed stores public ticker/exchange matches as `security` entities with regulator-backed `mentions` relationships. The default graph snapshot is capped for rendering while search, profiles, inspectors, exports, and database queries still use the full local store.
 
 ## Import Flow
 

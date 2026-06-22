@@ -27,6 +27,8 @@ The default database includes a public seed from the ANS Online Buyers Guide, mi
 
 These rows are open supplier-directory metadata. They prove that an entity appeared in a public directory category; they do not, by themselves, prove a direct contract, qualified supplier status, reactor-project participation, current revenue exposure, or current product availability.
 
+The default database also includes a small SEC company ticker/exchange enrichment file for direct ANS supplier matches. These rows come from `https://www.sec.gov/files/company_tickers_exchange.json` and add public status, ticker, exchange, security nodes, and SEC-backed metadata evidence. They do not include live prices, calculated market caps, valuation metrics, or investment recommendations.
+
 Source records should include title, source type, publisher, author when known, publication date when known, access date, URL or accession number, license note, and trust level.
 
 Detailed source hierarchy and evidence handling rules live in [source-quality-guide.md](source-quality-guide.md).
