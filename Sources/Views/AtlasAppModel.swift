@@ -1,4 +1,5 @@
 import CoreModels
+import DataSources
 import Foundation
 import GraphEngine
 import GraphStore
@@ -271,6 +272,11 @@ public final class AtlasAppModel: ObservableObject {
             if ext == "json" {
                 drafts = try JSONImporter().importClaims(data: data)
                 kind = .json
+            } else if ["html", "htm", "pdf", "txt", "text"].contains(ext) {
+                let body = String(decoding: data, as: UTF8.self)
+                let document = RawSourceDocument(title: url.lastPathComponent, url: url, body: body)
+                drafts = try LocalSavedDocumentAdapter().parse([document])
+                kind = .localFile
             } else {
                 drafts = try CSVImporter().importClaims(data: data, fileName: url.lastPathComponent)
                 kind = .csv

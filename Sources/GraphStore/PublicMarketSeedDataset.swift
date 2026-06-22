@@ -47,7 +47,11 @@ struct PublicMarketSeedDataset {
                 entityType: .company,
                 publicStatus: .public,
                 ticker: listing.ticker,
-                exchange: listing.exchange
+                exchange: listing.exchange,
+                description: "SEC public company ticker/exchange metadata for \(listing.secName).",
+                nuclearExposureNote: listing.nuclearExposureNote,
+                evidenceStrength: listing.evidenceStrength,
+                investabilityNote: listing.investabilityNote
             )
         }
         let exposureIssuerEntities = parentExposures.map { exposure in
@@ -181,6 +185,35 @@ private struct PublicMarketListing {
     let secName: String
     let ticker: String
     let exchange: String
+    let nuclearExposureNote: String?
+    let evidenceStrength: Int?
+    let investabilityNote: String?
+
+    init(
+        companyEntityID: String,
+        companyName: String,
+        securityEntityID: String,
+        securityName: String,
+        cik: String,
+        secName: String,
+        ticker: String,
+        exchange: String,
+        nuclearExposureNote: String? = nil,
+        evidenceStrength: Int? = nil,
+        investabilityNote: String? = nil
+    ) {
+        self.companyEntityID = companyEntityID
+        self.companyName = companyName
+        self.securityEntityID = securityEntityID
+        self.securityName = securityName
+        self.cik = cik
+        self.secName = secName
+        self.ticker = ticker
+        self.exchange = exchange
+        self.nuclearExposureNote = nuclearExposureNote
+        self.evidenceStrength = evidenceStrength
+        self.investabilityNote = investabilityNote
+    }
 
     var relationshipID: String {
         "rel:sec-ticker:\(cik):\(ticker.lowercased())"
@@ -209,6 +242,12 @@ private struct PublicMarketExposure {
     }
 }
 
+private let nuclearFuelIssuerNote = "Public nuclear fuel-cycle or uranium issuer seed from SEC ticker metadata; verify source-backed operating relationships before investment use."
+private let advancedReactorIssuerNote = "Public advanced reactor or nuclear technology issuer seed from SEC ticker metadata; verify project and revenue evidence before investment use."
+private let utilityIssuerNote = "Public utility/operator research seed from SEC ticker metadata; ticker metadata alone does not prove current nuclear procurement exposure."
+private let engineeringIssuerNote = "Public engineering, construction, defense, or services issuer seed from SEC ticker metadata; verify nuclear-specific contracts or certifications before investment use."
+private let industrialIssuerNote = "Public industrial component or process-equipment issuer seed from SEC ticker metadata; verify nuclear-grade product evidence before investment use."
+
 private let listings: [PublicMarketListing] = [
     .init(companyEntityID: "company:aecon", companyName: "AECON", securityEntityID: "security:aegxf-listed-security", securityName: "AEGXF listed security", cik: "1309167", secName: "Aecon Group Inc.", ticker: "AEGXF", exchange: "OTC"),
     .init(companyEntityID: "company:bwx-technologies-inc", companyName: "BWX Technologies, Inc.", securityEntityID: "security:bwxt-listed-security", securityName: "BWXT listed security", cik: "1486957", secName: "BWX Technologies, Inc.", ticker: "BWXT", exchange: "NYSE"),
@@ -229,7 +268,60 @@ private let listings: [PublicMarketListing] = [
     .init(companyEntityID: "company:revvity", companyName: "Revvity", securityEntityID: "security:rvty-listed-security", securityName: "RVTY listed security", cik: "31791", secName: "REVVITY, INC.", ticker: "RVTY", exchange: "NYSE"),
     .init(companyEntityID: "company:southern-company", companyName: "Southern Company", securityEntityID: "security:so-listed-security", securityName: "SO listed security", cik: "92122", secName: "SOUTHERN CO", ticker: "SO", exchange: "NYSE"),
     .init(companyEntityID: "company:tetra-tech-inc", companyName: "Tetra Tech Inc.", securityEntityID: "security:ttek-listed-security", securityName: "TTEK listed security", cik: "831641", secName: "TETRA TECH INC", ticker: "TTEK", exchange: "Nasdaq"),
-    .init(companyEntityID: "company:thermo-fisher-scientific", companyName: "Thermo Fisher Scientific", securityEntityID: "security:tmo-listed-security", securityName: "TMO listed security", cik: "97745", secName: "THERMO FISHER SCIENTIFIC INC.", ticker: "TMO", exchange: "NYSE")
+    .init(companyEntityID: "company:thermo-fisher-scientific", companyName: "Thermo Fisher Scientific", securityEntityID: "security:tmo-listed-security", securityName: "TMO listed security", cik: "97745", secName: "THERMO FISHER SCIENTIFIC INC.", ticker: "TMO", exchange: "NYSE"),
+    .init(companyEntityID: "company:cameco-corp", companyName: "Cameco Corp", securityEntityID: "security:ccj-listed-security", securityName: "CCJ listed security", cik: "1009001", secName: "CAMECO CORP", ticker: "CCJ", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 50),
+    .init(companyEntityID: "company:oklo-inc", companyName: "Oklo Inc.", securityEntityID: "security:oklo-listed-security", securityName: "OKLO listed security", cik: "1849056", secName: "Oklo Inc.", ticker: "OKLO", exchange: "NYSE", nuclearExposureNote: advancedReactorIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:nano-nuclear-energy-inc", companyName: "Nano Nuclear Energy Inc.", securityEntityID: "security:nne-listed-security", securityName: "NNE listed security", cik: "1923891", secName: "Nano Nuclear Energy Inc.", ticker: "NNE", exchange: "Nasdaq", nuclearExposureNote: advancedReactorIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:energy-fuels-inc", companyName: "Energy Fuels Inc.", securityEntityID: "security:uuuu-listed-security", securityName: "UUUU listed security", cik: "1385849", secName: "ENERGY FUELS INC", ticker: "UUUU", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:uranium-energy-corp", companyName: "Uranium Energy Corp", securityEntityID: "security:uec-listed-security", securityName: "UEC listed security", cik: "1334933", secName: "URANIUM ENERGY CORP", ticker: "UEC", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:ur-energy-inc", companyName: "Ur-Energy Inc", securityEntityID: "security:urg-listed-security", securityName: "URG listed security", cik: "1375205", secName: "UR-ENERGY INC", ticker: "URG", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:denison-mines-corp", companyName: "Denison Mines Corp.", securityEntityID: "security:dnn-listed-security", securityName: "DNN listed security", cik: "1063259", secName: "DENISON MINES CORP.", ticker: "DNN", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:nexgen-energy-ltd", companyName: "NexGen Energy Ltd.", securityEntityID: "security:nxe-listed-security", securityName: "NXE listed security", cik: "1698535", secName: "NexGen Energy Ltd.", ticker: "NXE", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:uranium-royalty-corp", companyName: "Uranium Royalty Corp.", securityEntityID: "security:uroy-listed-security", securityName: "UROY listed security", cik: "1711570", secName: "Uranium Royalty Corp.", ticker: "UROY", exchange: "Nasdaq", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:encore-energy-corp", companyName: "enCore Energy Corp.", securityEntityID: "security:eu-listed-security", securityName: "EU listed security", cik: "1500881", secName: "enCore Energy Corp.", ticker: "EU", exchange: "Nasdaq", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 45),
+    .init(companyEntityID: "company:global-atomic-corp", companyName: "Global Atomic Corp", securityEntityID: "security:glatf-listed-security", securityName: "GLATF listed security", cik: "1716410", secName: "Global Atomic Corp", ticker: "GLATF", exchange: "OTC", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:canalaska-uranium-ltd", companyName: "CanAlaska Uranium Ltd", securityEntityID: "security:cvvuf-listed-security", securityName: "CVVUF listed security", cik: "1023109", secName: "CANALASKA URANIUM LTD", ticker: "CVVUF", exchange: "OTC", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:western-uranium-vanadium-corp", companyName: "Western Uranium & Vanadium Corp.", securityEntityID: "security:wstrf-listed-security", securityName: "WSTRF listed security", cik: "1621906", secName: "Western Uranium & Vanadium Corp.", ticker: "WSTRF", exchange: "OTC", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:jaguar-uranium-corp", companyName: "Jaguar Uranium Corp.", securityEntityID: "security:jagu-listed-security", securityName: "JAGU listed security", cik: "2039273", secName: "Jaguar Uranium Corp.", ticker: "JAGU", exchange: "NYSE", nuclearExposureNote: nuclearFuelIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:duke-energy-corp", companyName: "Duke Energy Corp", securityEntityID: "security:duk-listed-security", securityName: "DUK listed security", cik: "1326160", secName: "Duke Energy CORP", ticker: "DUK", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:dominion-energy-inc", companyName: "Dominion Energy, Inc.", securityEntityID: "security:d-listed-security", securityName: "D listed security", cik: "715957", secName: "DOMINION ENERGY, INC", ticker: "D", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:nextera-energy-inc", companyName: "NextEra Energy Inc", securityEntityID: "security:nee-listed-security", securityName: "NEE listed security", cik: "753308", secName: "NEXTERA ENERGY INC", ticker: "NEE", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:entergy-corp", companyName: "Entergy Corp", securityEntityID: "security:etr-listed-security", securityName: "ETR listed security", cik: "65984", secName: "ENTERGY CORP /DE/", ticker: "ETR", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 42),
+    .init(companyEntityID: "company:vistra-corp", companyName: "Vistra Corp.", securityEntityID: "security:vst-listed-security", securityName: "VST listed security", cik: "1692819", secName: "Vistra Corp.", ticker: "VST", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:public-service-enterprise-group-inc", companyName: "Public Service Enterprise Group Inc", securityEntityID: "security:peg-listed-security", securityName: "PEG listed security", cik: "788784", secName: "PUBLIC SERVICE ENTERPRISE GROUP INC", ticker: "PEG", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:exelon-corp", companyName: "Exelon Corp", securityEntityID: "security:exc-listed-security", securityName: "EXC listed security", cik: "1109357", secName: "EXELON CORP", ticker: "EXC", exchange: "Nasdaq", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:pg-e-corp", companyName: "PG&E Corp", securityEntityID: "security:pcg-listed-security", securityName: "PCG listed security", cik: "1004980", secName: "PG&E Corp", ticker: "PCG", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:xcel-energy-inc", companyName: "Xcel Energy Inc", securityEntityID: "security:xel-listed-security", securityName: "XEL listed security", cik: "72903", secName: "XCEL ENERGY INC", ticker: "XEL", exchange: "Nasdaq", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:american-electric-power-co-inc", companyName: "American Electric Power Co Inc", securityEntityID: "security:aep-listed-security", securityName: "AEP listed security", cik: "4904", secName: "AMERICAN ELECTRIC POWER CO INC", ticker: "AEP", exchange: "Nasdaq", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:cms-energy-corp", companyName: "CMS Energy Corp", securityEntityID: "security:cms-listed-security", securityName: "CMS listed security", cik: "811156", secName: "CMS ENERGY CORP", ticker: "CMS", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:firstenergy-corp", companyName: "FirstEnergy Corp", securityEntityID: "security:fe-listed-security", securityName: "FE listed security", cik: "1031296", secName: "FIRSTENERGY CORP", ticker: "FE", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:ppl-corp", companyName: "PPL Corp", securityEntityID: "security:ppl-listed-security", securityName: "PPL listed security", cik: "922224", secName: "PPL Corp", ticker: "PPL", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:edison-international", companyName: "Edison International", securityEntityID: "security:eix-listed-security", securityName: "EIX listed security", cik: "827052", secName: "EDISON INTERNATIONAL", ticker: "EIX", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:consolidated-edison-inc", companyName: "Consolidated Edison Inc", securityEntityID: "security:ed-listed-security", securityName: "ED listed security", cik: "1047862", secName: "CONSOLIDATED EDISON INC", ticker: "ED", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:fortis-inc", companyName: "Fortis Inc.", securityEntityID: "security:fts-listed-security", securityName: "FTS listed security", cik: "1666175", secName: "Fortis Inc.", ticker: "FTS", exchange: "NYSE", nuclearExposureNote: utilityIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:aecom", companyName: "AECOM", securityEntityID: "security:acm-listed-security", securityName: "ACM listed security", cik: "868857", secName: "AECOM", ticker: "ACM", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 42),
+    .init(companyEntityID: "company:amentum-holdings-inc", companyName: "Amentum Holdings, Inc.", securityEntityID: "security:amtm-listed-security", securityName: "AMTM listed security", cik: "2011286", secName: "Amentum Holdings, Inc.", ticker: "AMTM", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 42),
+    .init(companyEntityID: "company:kbr-inc", companyName: "KBR, Inc.", securityEntityID: "security:kbr-listed-security", securityName: "KBR listed security", cik: "1357615", secName: "KBR, INC.", ticker: "KBR", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 42),
+    .init(companyEntityID: "company:stantec-inc", companyName: "Stantec Inc", securityEntityID: "security:stn-listed-security", securityName: "STN listed security", cik: "1131383", secName: "STANTEC INC", ticker: "STN", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 40),
+    .init(companyEntityID: "company:parker-hannifin-corp", companyName: "Parker-Hannifin Corp", securityEntityID: "security:ph-listed-security", securityName: "PH listed security", cik: "76334", secName: "Parker-Hannifin Corp", ticker: "PH", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:eaton-corp-plc", companyName: "Eaton Corp plc", securityEntityID: "security:etn-listed-security", securityName: "ETN listed security", cik: "1551182", secName: "Eaton Corp plc", ticker: "ETN", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:honeywell-international-inc", companyName: "Honeywell International Inc", securityEntityID: "security:hon-listed-security", securityName: "HON listed security", cik: "773840", secName: "HONEYWELL INTERNATIONAL INC", ticker: "HON", exchange: "Nasdaq", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:rockwell-automation-inc", companyName: "Rockwell Automation, Inc", securityEntityID: "security:rok-listed-security", securityName: "ROK listed security", cik: "1024478", secName: "ROCKWELL AUTOMATION, INC", ticker: "ROK", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:idex-corp", companyName: "IDEX Corp", securityEntityID: "security:iex-listed-security", securityName: "IEX listed security", cik: "832101", secName: "IDEX CORP /DE/", ticker: "IEX", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:xylem-inc", companyName: "Xylem Inc.", securityEntityID: "security:xyl-listed-security", securityName: "XYL listed security", cik: "1524472", secName: "Xylem Inc.", ticker: "XYL", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:donaldson-co-inc", companyName: "Donaldson Co Inc", securityEntityID: "security:dci-listed-security", securityName: "DCI listed security", cik: "29644", secName: "DONALDSON Co INC", ticker: "DCI", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:badger-meter-inc", companyName: "Badger Meter Inc", securityEntityID: "security:bmi-listed-security", securityName: "BMI listed security", cik: "9092", secName: "BADGER METER INC", ticker: "BMI", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:itron-inc", companyName: "Itron, Inc.", securityEntityID: "security:itri-listed-security", securityName: "ITRI listed security", cik: "780571", secName: "ITRON, INC.", ticker: "ITRI", exchange: "Nasdaq", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:hubbell-inc", companyName: "Hubbell Inc", securityEntityID: "security:hubb-listed-security", securityName: "HUBB listed security", cik: "48898", secName: "HUBBELL INC", ticker: "HUBB", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:powell-industries-inc", companyName: "Powell Industries Inc", securityEntityID: "security:powl-listed-security", securityName: "POWL listed security", cik: "80420", secName: "POWELL INDUSTRIES INC", ticker: "POWL", exchange: "Nasdaq", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:roper-technologies-inc", companyName: "Roper Technologies Inc", securityEntityID: "security:rop-listed-security", securityName: "ROP listed security", cik: "882835", secName: "ROPER TECHNOLOGIES INC", ticker: "ROP", exchange: "Nasdaq", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:chart-industries-inc", companyName: "Chart Industries Inc", securityEntityID: "security:gtls-listed-security", securityName: "GTLS listed security", cik: "892553", secName: "CHART INDUSTRIES INC", ticker: "GTLS", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:air-products-chemicals-inc", companyName: "Air Products & Chemicals, Inc.", securityEntityID: "security:apd-listed-security", securityName: "APD listed security", cik: "2969", secName: "Air Products & Chemicals, Inc.", ticker: "APD", exchange: "NYSE", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:linde-plc", companyName: "Linde PLC", securityEntityID: "security:lin-listed-security", securityName: "LIN listed security", cik: "1707925", secName: "LINDE PLC", ticker: "LIN", exchange: "Nasdaq", nuclearExposureNote: industrialIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:huntington-ingalls-industries-inc", companyName: "Huntington Ingalls Industries, Inc.", securityEntityID: "security:hii-listed-security", securityName: "HII listed security", cik: "1501585", secName: "HUNTINGTON INGALLS INDUSTRIES, INC.", ticker: "HII", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 38),
+    .init(companyEntityID: "company:lockheed-martin-corp", companyName: "Lockheed Martin Corp", securityEntityID: "security:lmt-listed-security", securityName: "LMT listed security", cik: "936468", secName: "LOCKHEED MARTIN CORP", ticker: "LMT", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 36),
+    .init(companyEntityID: "company:rtx-corp", companyName: "RTX Corp", securityEntityID: "security:rtx-listed-security", securityName: "RTX listed security", cik: "101829", secName: "RTX Corp", ticker: "RTX", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 36),
+    .init(companyEntityID: "company:northrop-grumman-corp", companyName: "Northrop Grumman Corp", securityEntityID: "security:noc-listed-security", securityName: "NOC listed security", cik: "1133421", secName: "NORTHROP GRUMMAN CORP /DE/", ticker: "NOC", exchange: "NYSE", nuclearExposureNote: engineeringIssuerNote, evidenceStrength: 36)
 ]
 
 private let parentExposures: [PublicMarketExposure] = [

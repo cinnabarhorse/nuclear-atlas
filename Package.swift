@@ -39,7 +39,7 @@ let package = Package(
         .target(name: "DataSources", dependencies: ["CoreModels", "ImportPipeline", "Utilities"], path: "Sources/DataSources"),
         .target(
             name: "Views",
-            dependencies: ["CoreModels", "GraphEngine", "GraphStore", "ImportPipeline", "Scoring", "Utilities"],
+            dependencies: ["CoreModels", "DataSources", "GraphEngine", "GraphStore", "ImportPipeline", "Scoring", "Utilities"],
             path: "Sources/Views"
         ),
         .executableTarget(
@@ -79,7 +79,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ViewsTests",
-            dependencies: ["CoreModels", "GraphStore", "Views"],
+            dependencies: ["CoreModels", "DataSources", "GraphStore", "Views"],
             path: "Tests/ViewsTests"
         )
     ]

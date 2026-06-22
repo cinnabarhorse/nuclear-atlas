@@ -5,9 +5,10 @@ import ImportPipeline
 import XCTest
 
 final class AdapterTests: XCTestCase {
-    func testAutomatedFetchersAreExplicitlyDisabledInV01() async throws {
+    func testAutomatedFetchersAreExplicitlyDisabled() async throws {
         try await assertAutomatedFetchingDisabled(NRCVendorInspectionAdapter(), expectedName: "NRC Vendor Inspection Reports")
         try await assertAutomatedFetchingDisabled(SECEdgarAdapter(), expectedName: "SEC EDGAR Company Metadata")
+        try await assertAutomatedFetchingDisabled(LocalSavedDocumentAdapter(), expectedName: "Local Saved HTML/PDF Metadata")
     }
 
     func testManualAdaptersFetchAndParseLocalCSVClaims() async throws {
@@ -87,6 +88,72 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(normalized.objectEntity?.ticker, "BWXT")
         XCTAssertEqual(normalized.source.sourceType, .filing)
         XCTAssertEqual(normalized.relationship.confidenceScore, 75)
+    }
+
+    func testLocalSavedDocumentAdapterParsesHTMLMetadata() async throws {
+        let html = """
+        <!doctype html>
+        <html>
+          <head>
+            <title>BWX Technologies | NRC vendor inspection report</title>
+            <meta name="publisher" content="U.S. Nuclear Regulatory Commission">
+            <meta name="description" content="BWX Technologies is named in saved NRC inspection metadata.">
+            <link rel="canonical" href="https://www.nrc.gov/docs/ML2333/ML23331A790.pdf">
+          </head>
+          <body>Saved public source text mentions BWX Technologies and nuclear quality assurance inspection scope.</body>
+        </html>
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).html")
+        try html.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let adapter = LocalSavedDocumentAdapter()
+        let documents = try await adapter.fetch(configuration: AdapterConfiguration(localFileURL: url))
+        let drafts = try adapter.parse(documents)
+
+        let draft = try XCTUnwrap(drafts.first)
+        XCTAssertEqual(draft.subjectEntityType, .sourceDocument)
+        XCTAssertEqual(draft.predicate, .mentions)
+        XCTAssertEqual(draft.objectName, "BWX Technologies")
+        XCTAssertEqual(draft.objectEntityType, .company)
+        XCTAssertEqual(draft.sourceTitle, "BWX Technologies | NRC vendor inspection report")
+        XCTAssertEqual(draft.publisher, "U.S. Nuclear Regulatory Commission")
+        XCTAssertEqual(draft.sourceURL?.absoluteString, "https://www.nrc.gov/docs/ML2333/ML23331A790.pdf")
+        XCTAssertEqual(draft.evidenceType, .regulatoryInspection)
+        XCTAssertEqual(draft.confidenceScore, 45)
+    }
+
+    func testLocalSavedDocumentAdapterParsesPDFMetadata() async throws {
+        let pdf = """
+        %PDF-1.7
+        1 0 obj
+        << /Title (Cameco annual report) /Author (Cameco Corp) /Subject (Fuel cycle disclosure) >>
+        endobj
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        try pdf.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let adapter = LocalSavedDocumentAdapter()
+        let documents = try await adapter.fetch(configuration: AdapterConfiguration(localFileURL: url))
+        let draft = try XCTUnwrap(try adapter.parse(documents).first)
+
+        XCTAssertEqual(draft.subjectEntityType, .sourceDocument)
+        XCTAssertEqual(draft.objectName, "Cameco")
+        XCTAssertEqual(draft.publisher, "Cameco Corp")
+        XCTAssertEqual(draft.sourceTitle, "Cameco annual report")
+        XCTAssertEqual(draft.evidenceType, .companyFiling)
+        XCTAssertEqual(draft.confidenceScore, 38)
+    }
+
+    func testSourceAdapterRegistryListsPublicSourceAdapters() {
+        let ids = Set(SourceAdapterRegistry.adapters.map(\.id))
+        XCTAssertTrue(ids.contains("adapter:nrc-vendor-inspection"))
+        XCTAssertTrue(ids.contains("adapter:sec-edgar"))
+        XCTAssertTrue(ids.contains("adapter:local-saved-document"))
+
+        let localSaved = SourceAdapterRegistry.adapters.first { $0.id == "adapter:local-saved-document" }
+        XCTAssertEqual(localSaved?.acceptedExtensions, ["html", "htm", "pdf", "txt"])
     }
 
     func testManualAdapterRequiresLocalFile() async throws {

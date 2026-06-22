@@ -10,7 +10,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability relationships mirrored under `data/public`.
-- SEC ticker/exchange enrichment for 59 market rows: 20 direct supplier, certificate-holder, and project-participant issuer matches plus 39 review-needed public-parent exposure leads, with security nodes, regulator-backed ticker metadata, and weaker source-marked exposure evidence.
+- SEC ticker/exchange enrichment for 112 market rows: 73 direct issuer matches plus 39 review-needed public-parent exposure leads, with security nodes, regulator-backed ticker metadata, and weaker source-marked exposure evidence.
 - NRC vendor QA inspection seed with 25 official report rows, accession-numbered source documents, `inspected_by` relationships, and `regulatory_inspection` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, standards-body source metadata, five certification nodes, `certified_for` relationships, and `certification_record` evidence.
 - Reactor project/design starter seed with Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, Kemmerer Unit 1/Natrium, named owner/operator/developer/participant context, and pathfinding coverage for Doosan, Aecon, TerraPower, and Bechtel project-design workflows.
@@ -27,7 +27,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Relationship pathfinder with searchable endpoint controls and alternative BFS paths from entity starts to entity, component, certification, reactor project, or reactor design targets; path queries build a focused local graph from the selected endpoints instead of relying only on the currently filtered canvas.
 - Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, optional manually entered market-cap range, and regulator/certification/filing support, now ranked with deterministic research scores and source-signal labels.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
-- Source adapters for manual ASME/ANS local claim CSVs, NRC vendor inspection CSV metadata, and local SEC EDGAR company ticker JSON metadata; NRC inspection report metadata and SEC market exposure rows are seeded as curated public facts, not automatically crawled.
+- Source adapters for manual ASME/ANS local claim CSVs, NRC vendor inspection CSV metadata, local SEC EDGAR company ticker JSON metadata, and saved HTML/PDF/text source metadata; NRC inspection report metadata and SEC market exposure rows are seeded as curated public facts, not automatically crawled.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.

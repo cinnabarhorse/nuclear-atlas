@@ -17,7 +17,7 @@
 - `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, ASME nuclear certificate, and reactor project/design seeding, FTS5 search, capped graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, scored public equity candidates with optional manual market-cap and qualified-source filters, and exports.
 - `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, BFS pathfinder for entity-to-entity, entity-to-component, certification, reactor-project, and reactor-design graph targets, and centrality scoring. The app model filters searchable path endpoint controls and runs path queries against a path-focused local graph so canvas search/cap state does not hide valid routes.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
-- `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, and a local SEC EDGAR company ticker JSON adapter with no automated scraping.
+- `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, a local SEC EDGAR company ticker JSON adapter, a local saved HTML/PDF/text metadata adapter, and a source adapter registry with no automated scraping.
 - `Sources/Scoring`: confidence scoring, source quality labels, and bottleneck scoring.
 - `Sources/Views`: three-column SwiftUI app shell, graph explorer, company directory, inspectors, evidence trail, import review, component taxonomy, watchlist, settings, and dashboard.
 

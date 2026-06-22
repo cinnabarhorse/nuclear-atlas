@@ -142,7 +142,7 @@ final class AtlasAppModelTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(model.coverageStats.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
-        XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 80)
+        XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 130)
         XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })
@@ -170,6 +170,34 @@ final class AtlasAppModelTests: XCTestCase {
         let thermo = try XCTUnwrap(model.publicEquityCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
         XCTAssertGreaterThan(thermo.researchScore, 0)
         XCTAssertTrue(thermo.rankingSignals.contains { $0.contains("regulator/cert/filing") })
+    }
+
+    func testImportFileLoadsLocalHTMLSourceDraft() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        let html = """
+        <html>
+          <head>
+            <title>GE Vernova | public project source</title>
+            <meta property="og:site_name" content="Project Publisher">
+            <link rel="canonical" href="https://example.invalid/ge-vernova-project">
+          </head>
+          <body>GE Vernova is mentioned in this saved public source.</body>
+        </html>
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).html")
+        try html.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        model.importFile(url: url)
+
+        XCTAssertEqual(model.reviewQueue.job?.sourceKind, .localFile)
+        let draft = try XCTUnwrap(model.reviewQueue.drafts.first)
+        XCTAssertEqual(draft.subjectEntityType, .sourceDocument)
+        XCTAssertEqual(draft.predicate, .mentions)
+        XCTAssertEqual(draft.objectName, "GE Vernova")
+        XCTAssertEqual(draft.publisher, "Project Publisher")
+        XCTAssertEqual(draft.validationErrors, [])
     }
 
     func testCompanySelectionLoadsEvidenceSortedByStrength() throws {

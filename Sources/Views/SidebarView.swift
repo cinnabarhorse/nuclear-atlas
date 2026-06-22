@@ -171,7 +171,7 @@ struct SidebarView: View {
                     Button {
                         isImportingFile = true
                     } label: {
-                        Label("Import CSV or JSON", systemImage: "tray.and.arrow.down")
+                        Label("Import source file", systemImage: "tray.and.arrow.down")
                     }
                     Button {
                         model.loadSampleImport()

@@ -1,3 +1,4 @@
+import DataSources
 import SwiftUI
 
 struct SettingsView: View {
@@ -34,7 +35,25 @@ struct SettingsView: View {
             Section("Source Policy") {
                 Label("Public data only", systemImage: "checkmark.shield")
                 Label("No paid datasets or private audit files", systemImage: "lock")
-                Label("No automatic scraping in v0.1", systemImage: "network.slash")
+                Label("No automatic scraping in v0.2", systemImage: "network.slash")
+            }
+
+            Section("Source Adapters") {
+                ForEach(SourceAdapterRegistry.adapters) { adapter in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(adapter.displayName)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(adapter.acceptedExtensions.joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(adapter.summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .formStyle(.grouped)

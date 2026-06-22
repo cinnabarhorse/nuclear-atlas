@@ -22,7 +22,7 @@ public struct AtlasRootView: View {
         }
         .fileImporter(
             isPresented: $isImportingFile,
-            allowedContentTypes: [.commaSeparatedText, .json, .plainText],
+            allowedContentTypes: [.commaSeparatedText, .json, .plainText, .html, .pdf],
             allowsMultipleSelection: false
         ) { result in
             if case let .success(urls) = result, let url = urls.first {
