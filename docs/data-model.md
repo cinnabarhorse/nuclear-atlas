@@ -36,3 +36,5 @@ Demo rows may omit evidence only when they are explicitly scoped as `demo` and v
 ## Search
 
 The SQLite store builds an FTS5 `entity_search` table from entity names, aliases, descriptions, tickers, components, source titles, and watchlist notes.
+
+The sidebar exposes categorized local search results for companies, projects and reactor designs, components, certifications, source documents, watchlist notes, and other entities. Source and evidence text also participates in graph filtering so a source title or evidence quote can narrow the visible graph.

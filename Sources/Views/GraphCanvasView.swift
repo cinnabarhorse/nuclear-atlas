@@ -119,6 +119,9 @@ struct GraphCanvasView: View {
             let point = screenPoint(for: nodePosition(node), size: size)
             let radius = CGFloat(12 + min(10, node.degree * 2)) * max(0.85, zoom * 0.5)
             let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+            if node.isHighlighted {
+                context.stroke(Path(ellipseIn: rect.insetBy(dx: -6, dy: -6)), with: .color(.yellow.opacity(0.85)), lineWidth: 3)
+            }
             context.fill(Path(ellipseIn: rect), with: .color(nodeColor(node)))
             context.stroke(Path(ellipseIn: rect), with: .color(node.id == selectedNodeID ? .accentColor : .white.opacity(0.75)), lineWidth: node.id == selectedNodeID ? 4 : 1.5)
             if pinnedPositions[node.id] != nil {

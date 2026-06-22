@@ -76,6 +76,11 @@ let package = Package(
             name: "ScoringTests",
             dependencies: ["CoreModels", "Scoring"],
             path: "Tests/ScoringTests"
+        ),
+        .testTarget(
+            name: "ViewsTests",
+            dependencies: ["CoreModels", "GraphStore", "Views"],
+            path: "Tests/ViewsTests"
         )
     ]
 )

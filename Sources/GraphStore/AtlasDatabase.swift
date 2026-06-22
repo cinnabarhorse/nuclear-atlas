@@ -95,6 +95,59 @@ public struct EntityMergeCandidate: Identifiable, Hashable, Sendable {
     }
 }
 
+public enum AtlasSearchCategory: String, Codable, CaseIterable, Sendable {
+    case company
+    case project
+    case component
+    case certification
+    case source
+    case watchlistNote = "watchlist_note"
+    case entity
+
+    public var displayName: String {
+        switch self {
+        case .company: "Companies"
+        case .project: "Projects and Designs"
+        case .component: "Components"
+        case .certification: "Certifications"
+        case .source: "Sources"
+        case .watchlistNote: "Watchlist Notes"
+        case .entity: "Other Entities"
+        }
+    }
+}
+
+public struct AtlasSearchResult: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var category: AtlasSearchCategory
+    public var title: String
+    public var subtitle: String
+    public var entityID: String?
+    public var componentID: String?
+    public var certificationID: String?
+    public var relationshipID: String?
+
+    public init(
+        id: String,
+        category: AtlasSearchCategory,
+        title: String,
+        subtitle: String = "",
+        entityID: String? = nil,
+        componentID: String? = nil,
+        certificationID: String? = nil,
+        relationshipID: String? = nil
+    ) {
+        self.id = id
+        self.category = category
+        self.title = title
+        self.subtitle = subtitle
+        self.entityID = entityID
+        self.componentID = componentID
+        self.certificationID = certificationID
+        self.relationshipID = relationshipID
+    }
+}
+
 public enum StoreValidationError: Error, LocalizedError, Equatable {
     case relationshipMissingEvidence(String)
     case sourceMissingRequiredField(String)
@@ -105,6 +158,30 @@ public enum StoreValidationError: Error, LocalizedError, Equatable {
             "Non-demo relationship \(id) has no evidence row."
         case let .sourceMissingRequiredField(id):
             "Source \(id) is missing title, publisher, access date, or source type."
+        }
+    }
+}
+
+public struct InvalidImportDraft: Equatable, Sendable {
+    public var id: String
+    public var errors: [String]
+
+    public init(id: String, errors: [String]) {
+        self.id = id
+        self.errors = errors
+    }
+}
+
+public enum ImportValidationError: Error, LocalizedError, Equatable, Sendable {
+    case invalidDrafts([InvalidImportDraft])
+
+    public var errorDescription: String? {
+        switch self {
+        case let .invalidDrafts(drafts):
+            let details = drafts
+                .map { "\($0.id): \($0.errors.joined(separator: ", "))" }
+                .joined(separator: "; ")
+            return "Import contains invalid accepted claim drafts. \(details)"
         }
     }
 }
@@ -370,6 +447,113 @@ public final class AtlasDatabase: @unchecked Sendable {
         }
     }
 
+    public func searchCatalog(_ query: String, limitPerCategory: Int = 5) throws -> [AtlasSearchResult] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        let like = "%\(trimmed)%"
+
+        return try dbQueue.read { db in
+            var results: [AtlasSearchResult] = []
+
+            let entityRows = try Row.fetchAll(db, sql: """
+                SELECT * FROM entities
+                WHERE canonical_name LIKE ? OR ticker LIKE ? OR exchange LIKE ? OR description LIKE ?
+                   OR nuclear_exposure_note LIKE ? OR investability_note LIKE ? OR open_questions LIKE ?
+                ORDER BY
+                  CASE WHEN canonical_name LIKE ? THEN 0 ELSE 1 END,
+                  canonical_name
+                LIMIT ?
+                """, arguments: [like, like, like, like, like, like, like, like, limitPerCategory * 2])
+            for row in entityRows {
+                let entity = Self.entity(from: row)
+                results.append(AtlasSearchResult(
+                    id: "entity:\(entity.id)",
+                    category: Self.searchCategory(for: entity.entityType),
+                    title: entity.canonicalName,
+                    subtitle: [entity.publicStatus.displayName, entity.ticker, entity.exchange].compactMap { $0 }.joined(separator: " · "),
+                    entityID: entity.id
+                ))
+            }
+
+            let componentRows = try Row.fetchAll(db, sql: """
+                SELECT * FROM components
+                WHERE name LIKE ? OR system_area LIKE ? OR description LIKE ?
+                ORDER BY name
+                LIMIT ?
+                """, arguments: [like, like, like, limitPerCategory])
+            results.append(contentsOf: componentRows.map { row in
+                let component = Self.component(from: row)
+                return AtlasSearchResult(
+                    id: "component:\(component.id)",
+                    category: .component,
+                    title: component.name,
+                    subtitle: component.systemArea ?? component.description ?? "",
+                    componentID: component.id
+                )
+            })
+
+            let certificationRows = try Row.fetchAll(db, sql: """
+                SELECT * FROM certifications
+                WHERE name LIKE ? OR issuer LIKE ? OR description LIKE ?
+                ORDER BY name
+                LIMIT ?
+                """, arguments: [like, like, like, limitPerCategory])
+            results.append(contentsOf: certificationRows.map { row in
+                let certification = Self.certification(from: row)
+                return AtlasSearchResult(
+                    id: "certification:\(certification.id)",
+                    category: .certification,
+                    title: certification.name,
+                    subtitle: certification.issuer ?? certification.description ?? "",
+                    certificationID: certification.id
+                )
+            })
+
+            let sourceRows = try Row.fetchAll(db, sql: """
+                SELECT s.*, MAX(e.relationship_id) AS result_relationship_id
+                FROM sources s
+                LEFT JOIN evidence e ON e.source_id = s.id
+                WHERE s.title LIKE ? OR s.publisher LIKE ? OR s.author LIKE ? OR s.accession_number LIKE ? OR s.url LIKE ?
+                GROUP BY s.id
+                ORDER BY s.trust_level DESC, s.title
+                LIMIT ?
+                """, arguments: [like, like, like, like, like, limitPerCategory])
+            results.append(contentsOf: sourceRows.map { row in
+                let source = Self.source(from: row)
+                return AtlasSearchResult(
+                    id: "source:\(source.id)",
+                    category: .source,
+                    title: source.title,
+                    subtitle: "\(source.publisher) · trust \(source.trustLevel)",
+                    relationshipID: row["result_relationship_id"]
+                )
+            })
+
+            let watchlistRows = try Row.fetchAll(db, sql: """
+                SELECT w.id AS watch_id, w.entity_id, w.thesis_note, w.open_questions, w.user_tags, e.canonical_name
+                FROM watchlist_items w
+                JOIN entities e ON e.id = w.entity_id
+                WHERE w.thesis_note LIKE ? OR w.open_questions LIKE ? OR w.user_tags LIKE ? OR e.canonical_name LIKE ?
+                ORDER BY w.updated_at DESC
+                LIMIT ?
+                """, arguments: [like, like, like, like, limitPerCategory])
+            results.append(contentsOf: watchlistRows.map { row in
+                let note = [row["thesis_note"] as String, row["open_questions"] as String, row["user_tags"] as String]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " · ")
+                return AtlasSearchResult(
+                    id: "watchlist:\(row["watch_id"] as String)",
+                    category: .watchlistNote,
+                    title: row["canonical_name"],
+                    subtitle: Self.snippet(note),
+                    entityID: row["entity_id"]
+                )
+            })
+
+            return results
+        }
+    }
+
     public func loadGraph(filters: GraphFilters = GraphFilters()) throws -> GraphSnapshot {
         let raw = try dbQueue.read { db -> (nodes: [GraphNode], edges: [GraphEdge], hidden: Int) in
             let entityRows = try Row.fetchAll(db, sql: "SELECT * FROM entities")
@@ -382,6 +566,17 @@ public final class AtlasDatabase: @unchecked Sendable {
                 GROUP BY r.id
                 ORDER BY r.confidence_score DESC
                 """)
+            let relationshipSearchRows = try Row.fetchAll(db, sql: """
+                SELECT r.id AS relationship_id,
+                       GROUP_CONCAT(DISTINCT s.title || ' ' || s.publisher || ' ' || COALESCE(e.quote, '')) AS source_text
+                FROM relationships r
+                LEFT JOIN evidence e ON e.relationship_id = r.id
+                LEFT JOIN sources s ON s.id = e.source_id
+                GROUP BY r.id
+                """)
+            let relationshipSearchText = Dictionary(uniqueKeysWithValues: relationshipSearchRows.map { row in
+                (row["relationship_id"] as String, row["source_text"] as String? ?? "")
+            })
 
             let entities = Dictionary(uniqueKeysWithValues: entityRows.map { row in
                 let entity = Self.entity(from: row)
@@ -444,24 +639,33 @@ public final class AtlasDatabase: @unchecked Sendable {
                     hidden += 1
                     continue
                 }
+                let relationshipMatchesSearch: Bool
                 if !query.isEmpty {
-                    let haystack = [subject.canonicalName, target.label, relationship.predicate.displayName]
+                    let haystack = [
+                        subject.canonicalName,
+                        target.label,
+                        relationship.predicate.displayName,
+                        relationshipSearchText[relationship.id] ?? ""
+                    ]
                         .joined(separator: " ")
                         .lowercased()
                     guard haystack.contains(query) else {
                         hidden += 1
                         continue
                     }
+                    relationshipMatchesSearch = true
+                } else {
+                    relationshipMatchesSearch = false
                 }
 
-                nodesByID[subject.id] = GraphNode(
+                Self.upsertGraphNode(GraphNode(
                     id: subject.id,
                     label: subject.canonicalName,
                     type: subject.entityType,
                     publicStatus: subject.publicStatus,
                     countryCode: subject.countryCode
-                )
-                nodesByID[target.id] = target
+                ), highlighted: relationshipMatchesSearch, nodesByID: &nodesByID)
+                Self.upsertGraphNode(target, highlighted: relationshipMatchesSearch, nodesByID: &nodesByID)
                 edges.append(GraphEdge(
                     id: relationship.id,
                     sourceID: subject.id,
@@ -499,6 +703,12 @@ public final class AtlasDatabase: @unchecked Sendable {
     public func importAcceptedClaims(_ drafts: [ClaimDraft]) throws -> Int {
         let accepted = drafts.filter { $0.status == .accepted }
         guard !accepted.isEmpty else { return 0 }
+        let invalidDrafts = accepted
+            .map { InvalidImportDraft(id: $0.id, errors: Self.validationErrors(for: $0)) }
+            .filter { !$0.errors.isEmpty }
+        guard invalidDrafts.isEmpty else {
+            throw ImportValidationError.invalidDrafts(invalidDrafts)
+        }
 
         let normalizer = ClaimNormalizer()
         try dbQueue.write { db in
@@ -521,6 +731,39 @@ public final class AtlasDatabase: @unchecked Sendable {
             try Self.rebuildSearchIndex(db)
         }
         return accepted.count
+    }
+
+    public static func validationErrors(for draft: ClaimDraft) -> [String] {
+        var errors: [String] = []
+        if draft.subjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errors.append("Missing subject")
+        }
+        let objectName = draft.objectName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let componentName = draft.componentName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let certificationName = draft.certificationName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasObject = objectName?.isEmpty == false
+        let hasComponent = componentName?.isEmpty == false
+        let hasCertification = certificationName?.isEmpty == false
+
+        if !hasObject, !hasComponent, !hasCertification {
+            errors.append("Missing object, component, or certification")
+        }
+        if [.suppliesComponent, .listedCapability].contains(draft.predicate), !hasComponent {
+            errors.append("Component capability relationships must link to a component")
+        }
+        if draft.predicate == .certifiedFor, !hasCertification {
+            errors.append("Certification relationships must link to a certification")
+        }
+        if draft.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errors.append("Missing source title")
+        }
+        if draft.publisher.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errors.append("Missing publisher")
+        }
+        if let score = draft.confidenceScore, !(0...100).contains(score) {
+            errors.append("Confidence score must be between 0 and 100")
+        }
+        return errors
     }
 
     public func watchlist() throws -> [WatchlistDetail] {
@@ -861,6 +1104,24 @@ private extension AtlasDatabase {
         )
     }
 
+    static func source(from row: Row) -> SourceDocument {
+        let url: String? = row["url"]
+        return SourceDocument(
+            id: row["id"],
+            title: row["title"],
+            sourceType: SourceType(rawValue: row["source_type"] as String) ?? .article,
+            publisher: row["publisher"],
+            author: row["author"],
+            publicationDate: DateParsing.parse(row["publication_date"] as String?),
+            accessDate: DateParsing.parse(row["access_date"] as String) ?? Date(),
+            url: url.flatMap(URL.init(string:)),
+            accessionNumber: row["accession_number"],
+            licenseNote: row["license_note"],
+            archivePath: row["archive_path"],
+            trustLevel: row["trust_level"]
+        )
+    }
+
     static func source(fromEvidenceJoin row: Row) -> SourceDocument {
         let url: String? = row["url"]
         return SourceDocument(
@@ -910,6 +1171,12 @@ private extension AtlasDatabase {
         )
     }
 
+    static func upsertGraphNode(_ node: GraphNode, highlighted: Bool, nodesByID: inout [String: GraphNode]) {
+        var copy = nodesByID[node.id] ?? node
+        copy.isHighlighted = copy.isHighlighted || node.isHighlighted || highlighted
+        nodesByID[node.id] = copy
+    }
+
     static func targetNode(
         relationship: Relationship,
         entities: [String: Entity],
@@ -951,6 +1218,23 @@ private extension AtlasDatabase {
             return ("text:\(Slug.stableHex(text))", text, .unknown)
         }
         return nil
+    }
+
+    static func searchCategory(for type: EntityType) -> AtlasSearchCategory {
+        switch type {
+        case .company, .subsidiary, .facility, .security:
+            .company
+        case .reactorProject, .reactorDesign:
+            .project
+        default:
+            .entity
+        }
+    }
+
+    static func snippet(_ text: String, maxLength: Int = 96) -> String {
+        guard text.count > maxLength else { return text }
+        let end = text.index(text.startIndex, offsetBy: maxLength)
+        return "\(text[..<end])..."
     }
 
     static func duplicateKey(_ name: String) -> String {

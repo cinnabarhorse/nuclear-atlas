@@ -10,13 +10,13 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
-- Graph explorer with Canvas rendering, pan, zoom, search, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
+- Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, and source-backed relationship summaries.
 - Component taxonomy view.
 - Watchlist notes, tags, open questions, persistence, and Markdown research-card export.
 - CSV and JSON importers.
-- Editable import review queue with validation, accept, reject, and single-transaction write.
+- Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
 - Relationship pathfinder with alternative BFS paths.
 - Public equity research list filtered by public status, confidence, evidence, source quality, and component exposure.
@@ -24,7 +24,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Adapter stubs for NRC vendor inspection, SEC EDGAR, Manual ASME, and Manual ANS imports.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, confidence scoring, contribution flow, product scope, and technical architecture.
-- XCTest coverage for utilities, parsing, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, imports, exports, public equity candidates, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, evidence validation, import atomicity, exports, public equity candidates, and duplicate merges.
 
 ## Deferred Beyond v0.1
 

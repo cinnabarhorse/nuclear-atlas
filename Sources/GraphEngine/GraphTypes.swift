@@ -25,6 +25,7 @@ public struct GraphNode: Identifiable, Codable, Hashable, Sendable {
     public var position: GraphPosition
     public var degree: Int
     public var isSelected: Bool
+    public var isHighlighted: Bool
 
     public init(
         id: String,
@@ -34,7 +35,8 @@ public struct GraphNode: Identifiable, Codable, Hashable, Sendable {
         countryCode: String? = nil,
         position: GraphPosition = GraphPosition(x: 0, y: 0),
         degree: Int = 0,
-        isSelected: Bool = false
+        isSelected: Bool = false,
+        isHighlighted: Bool = false
     ) {
         self.id = id
         self.label = label
@@ -44,6 +46,7 @@ public struct GraphNode: Identifiable, Codable, Hashable, Sendable {
         self.position = position
         self.degree = degree
         self.isSelected = isSelected
+        self.isHighlighted = isHighlighted
     }
 }
 

@@ -1,4 +1,5 @@
 import CoreModels
+import GraphStore
 import SwiftUI
 
 struct SidebarView: View {
@@ -19,7 +20,10 @@ struct SidebarView: View {
                     TextField("Entity, ticker, component", text: $model.searchQuery)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { model.applyFilters() }
-                    if !model.searchResults.isEmpty {
+                        .onChange(of: model.searchQuery) {
+                            model.applyFilters()
+                        }
+                    if model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !model.searchResults.isEmpty {
                         ForEach(model.searchResults.prefix(6)) { entity in
                             Button {
                                 model.selectNode(id: entity.id)
@@ -38,6 +42,38 @@ struct SidebarView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                        }
+                    } else if !model.catalogSearchResults.isEmpty {
+                        ForEach(searchCategories, id: \.self) { category in
+                            let results = model.catalogSearchResults.filter { $0.category == category }
+                            if !results.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(category.displayName)
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.secondary)
+                                    ForEach(results.prefix(5)) { result in
+                                        Button {
+                                            model.openSearchResult(result)
+                                        } label: {
+                                            HStack(alignment: .top, spacing: 8) {
+                                                Image(systemName: icon(for: category))
+                                                    .frame(width: 16)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(result.title)
+                                                        .lineLimit(1)
+                                                    if !result.subtitle.isEmpty {
+                                                        Text(result.subtitle)
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                            .lineLimit(2)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -167,6 +203,29 @@ struct SidebarView: View {
 
     private var countryCodes: [String] {
         Array(Set(model.allEntities.compactMap(\.countryCode))).sorted()
+    }
+
+    private var searchCategories: [AtlasSearchCategory] {
+        [.company, .project, .component, .certification, .source, .watchlistNote, .entity]
+    }
+
+    private func icon(for category: AtlasSearchCategory) -> String {
+        switch category {
+        case .company:
+            "building.2"
+        case .project:
+            "scope"
+        case .component:
+            "shippingbox"
+        case .certification:
+            "checkmark.seal"
+        case .source:
+            "doc.text"
+        case .watchlistNote:
+            "bookmark"
+        case .entity:
+            "circle.grid.cross"
+        }
     }
 
     private func icon(for type: EntityType) -> String {

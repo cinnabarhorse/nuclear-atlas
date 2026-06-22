@@ -47,6 +47,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var components: [Component] = []
     @Published public private(set) var certifications: [Certification] = []
     @Published public private(set) var searchResults: [Entity] = []
+    @Published public private(set) var catalogSearchResults: [AtlasSearchResult] = []
     @Published public private(set) var watchlist: [WatchlistDetail] = []
     @Published public private(set) var selectedEntity: Entity?
     @Published public private(set) var selectedRelationship: Relationship?
@@ -88,6 +89,7 @@ public final class AtlasAppModel: ObservableObject {
         components = try database.components()
         certifications = try database.certifications()
         searchResults = try database.searchEntities(searchQuery)
+        catalogSearchResults = try database.searchCatalog(searchQuery)
         if pathStartID.isEmpty {
             pathStartID = allEntities.first?.id ?? ""
         }
@@ -106,10 +108,45 @@ public final class AtlasAppModel: ObservableObject {
     public func applyFilters() {
         do {
             searchResults = try database.searchEntities(searchQuery)
+            catalogSearchResults = try database.searchCatalog(searchQuery)
             try reloadGraph()
             statusMessage = "\(graph.stats.nodeCount) nodes, \(graph.stats.edgeCount) edges"
         } catch {
             report(error)
+        }
+    }
+
+    public func openSearchResult(_ result: AtlasSearchResult) {
+        if let relationshipID = result.relationshipID {
+            selectEdge(id: relationshipID)
+            return
+        }
+        if let entityID = result.entityID {
+            selectNode(id: entityID)
+            return
+        }
+        if let componentID = result.componentID {
+            filters.componentIDs = [componentID]
+            filters.selectedEntityID = nil
+            selectedEntity = nil
+            selectedRelationship = nil
+            evidenceDetails = []
+            selectedEntityRelationships = []
+            searchQuery = ""
+            applyFilters()
+            selectedSection = .graph
+            return
+        }
+        if let certificationID = result.certificationID {
+            filters.selectedEntityID = nil
+            selectedEntity = nil
+            selectedRelationship = nil
+            evidenceDetails = []
+            selectedEntityRelationships = []
+            searchQuery = result.title
+            applyFilters()
+            selectedSection = .graph
+            statusMessage = "Showing certification \(certificationID)"
         }
     }
 
@@ -316,32 +353,19 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func relationshipLabel(_ relationship: Relationship) -> String {
-        let target = graph.nodes.first { node in
-            node.id == relationship.objectEntityID
-                || node.id == relationship.objectComponentID
-                || node.id == relationship.objectCertificationID
-        }?.label ?? relationship.objectText ?? "Unknown target"
+        let target = relationship.objectEntityID.flatMap { id in
+            allEntities.first { $0.id == id }?.canonicalName
+        } ?? relationship.objectComponentID.flatMap { id in
+            components.first { $0.id == id }?.name
+        } ?? relationship.objectCertificationID.flatMap { id in
+            certifications.first { $0.id == id }?.name
+        } ?? relationship.objectText ?? "Unknown target"
         let subject = allEntities.first(where: { $0.id == relationship.subjectEntityID })?.canonicalName ?? relationship.subjectEntityID
         return "\(subject) \(relationship.predicate.displayName) \(target)"
     }
 
     public func validationErrors(for draft: ClaimDraft) -> [String] {
-        var errors: [String] = []
-        if draft.subjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errors.append("Missing subject")
-        }
-        if draft.objectName == nil || draft.objectName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true,
-           draft.componentName == nil || draft.componentName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true,
-           draft.certificationName == nil || draft.certificationName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
-            errors.append("Missing object, component, or certification")
-        }
-        if draft.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errors.append("Missing source title")
-        }
-        if draft.publisher.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errors.append("Missing publisher")
-        }
-        return errors
+        AtlasDatabase.validationErrors(for: draft)
     }
 
     public func validate(_ draft: ClaimDraft) -> ClaimDraft {

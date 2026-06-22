@@ -45,6 +45,46 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
+    func testInvalidAcceptedImportDoesNotPartiallyWrite() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let valid = ClaimDraft(
+            id: "draft:valid-atomic-widget",
+            subjectName: "Atomic Widget Works",
+            predicate: .suppliesComponent,
+            componentName: "Large forgings",
+            sourceTitle: "Local validation test",
+            sourceURL: URL(string: "https://example.invalid/valid-import"),
+            publisher: "Contributor",
+            evidenceType: .industryDirectory,
+            quote: "Synthetic valid row.",
+            status: .accepted
+        )
+        let invalid = ClaimDraft(
+            id: "draft:invalid-missing-certification",
+            subjectName: "Bad Certification Row",
+            predicate: .certifiedFor,
+            componentName: "Large forgings",
+            sourceTitle: "Invalid local validation test",
+            publisher: "Contributor",
+            evidenceType: .certificationRecord,
+            status: .accepted
+        )
+
+        XCTAssertThrowsError(try database.importAcceptedClaims([valid, invalid])) { error in
+            guard case let ImportValidationError.invalidDrafts(drafts) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+            XCTAssertEqual(drafts.first?.id, "draft:invalid-missing-certification")
+            XCTAssertTrue(drafts.first?.errors.contains("Certification relationships must link to a certification") == true)
+        }
+
+        XCTAssertFalse(try database.searchEntities("Atomic Widget Works").contains { $0.canonicalName == "Atomic Widget Works" })
+        XCTAssertFalse(try database.searchEntities("Bad Certification Row").contains { $0.canonicalName == "Bad Certification Row" })
+        XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
+    }
+
     func testRelationshipSummariesAndPublicEquityCandidates() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()
@@ -76,6 +116,33 @@ final class GraphStoreTests: XCTestCase {
         let qualified = try database.loadGraph(filters: GraphFilters(minimumConfidence: 0, confidenceTiers: [.qualifiedOrCapable]))
         XCTAssertFalse(qualified.edges.isEmpty)
         XCTAssertTrue(qualified.edges.allSatisfy { $0.confidenceTier == .qualifiedOrCapable })
+    }
+
+    func testCatalogSearchReturnsNonEntityCategories() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let componentResults = try database.searchCatalog("forgings")
+        XCTAssertTrue(componentResults.contains { $0.category == .component && $0.componentID == "component:large-forgings" })
+
+        let certificationResults = try database.searchCatalog("NQA")
+        XCTAssertTrue(certificationResults.contains { $0.category == .certification && $0.certificationID == "certification:nqa-1-quality-program" })
+
+        let sourceResults = try database.searchCatalog("Synthetic demo data")
+        XCTAssertTrue(sourceResults.contains { $0.category == .source && $0.relationshipID != nil })
+
+        let watchlistResults = try database.searchCatalog("bottleneck")
+        XCTAssertTrue(watchlistResults.contains { $0.category == .watchlistNote && $0.entityID == "company:atlas-forge-works" })
+    }
+
+    func testGraphSearchMatchesSourceAndEvidenceText() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let bySource = try database.loadGraph(filters: GraphFilters(searchQuery: "Synthetic demo data", minimumConfidence: 0))
+        XCTAssertFalse(bySource.edges.isEmpty)
+        XCTAssertTrue(bySource.edges.allSatisfy { $0.sourceCount > 0 })
+        XCTAssertTrue(bySource.nodes.contains { $0.isHighlighted })
     }
 
     func testDuplicateEntityCandidatesCanMergeImportedCompany() throws {

@@ -11,4 +11,8 @@ public struct SearchRepository: Sendable {
     public func entities(matching query: String) throws -> [Entity] {
         try database.searchEntities(query)
     }
+
+    public func catalog(matching query: String) throws -> [AtlasSearchResult] {
+        try database.searchCatalog(query)
+    }
 }

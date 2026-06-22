@@ -7,16 +7,16 @@ The app is built for research workflows, not stock recommendations. It helps use
 ## What v0.1 includes
 
 - Native SwiftUI macOS app with a three-column research layout.
-- SwiftUI Canvas graph with pan, zoom, search, selection, country, component, confidence score/tier, inferred-link, public/private, and relationship-type filters.
+- SwiftUI Canvas graph with pan, zoom, categorized search, selection, country, component, confidence score/tier, inferred-link, public/private, and relationship-type filters.
 - Local SQLite persistence through GRDB.swift.
 - Deterministic migrations for entities, aliases, components, certifications, sources, relationships, evidence, watchlist items, and FTS5 search.
 - CSV and JSON claim import with an editable human review queue.
-- Accepted import writes in a single SQLite transaction.
+- Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
 - Node inspector, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and settings/export view.
 - Deterministic confidence scoring.
 - Synthetic demo dataset clearly marked as demo data.
-- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, watchlist persistence, and export.
+- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
 
 ## Build and run
 
