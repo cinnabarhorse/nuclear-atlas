@@ -171,6 +171,13 @@ private struct PublicEquityResearchSection: View {
                 Text("\(model.publicEquityCandidates.count.formatted()) candidates")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button {
+                    model.selectedSection = .publicIssuers
+                } label: {
+                    Label("All issuers", systemImage: "chart.line.uptrend.xyaxis")
+                }
+                .controlSize(.small)
+                .help("Open public issuers")
             }
 
             HStack(spacing: 8) {

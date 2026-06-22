@@ -49,6 +49,8 @@ public struct AtlasRootView: View {
             HomeDashboardView(model: model)
         case .companies:
             CompanyDirectoryView(model: model)
+        case .publicIssuers:
+            PublicIssuersView(model: model)
         case .graph:
             GraphExplorerView(model: model)
         case .components:

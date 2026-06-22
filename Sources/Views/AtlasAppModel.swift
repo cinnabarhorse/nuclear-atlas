@@ -11,6 +11,7 @@ import Utilities
 public enum AtlasSection: String, CaseIterable, Identifiable {
     case home
     case companies
+    case publicIssuers = "public_issuers"
     case graph
     case components
     case imports
@@ -23,6 +24,7 @@ public enum AtlasSection: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .companies: "Companies"
+        case .publicIssuers: "Public Issuers"
         case .graph: "Graph"
         case .components: "Components"
         case .imports: "Imports"
@@ -35,6 +37,7 @@ public enum AtlasSection: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .companies: "building.2"
+        case .publicIssuers: "chart.line.uptrend.xyaxis"
         case .graph: "point.3.connected.trianglepath.dotted"
         case .components: "shippingbox"
         case .imports: "tray.and.arrow.down"
