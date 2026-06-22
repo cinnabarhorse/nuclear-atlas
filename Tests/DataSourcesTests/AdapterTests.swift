@@ -28,6 +28,27 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(ansDrafts.first?.confidenceScore, 58)
     }
 
+    func testNRCVendorInspectionAdapterParsesLocalInspectionCSV() async throws {
+        let csv = """
+        entity_id,canonical_name,report_name,report_date,accession_number,report_url,scope_summary
+        company:thermo-fisher-scientific,Thermo Fisher Scientific,Thermo Fisher Scientific,2023-12-03,ML23331A790,https://www.nrc.gov/docs/ML2333/ML23331A790.pdf,Replacement parts manufacturing plus calibration and repair services
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).csv")
+        try csv.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let documents = try await NRCVendorInspectionAdapter().fetch(configuration: AdapterConfiguration(localFileURL: url))
+        let drafts = try NRCVendorInspectionAdapter().parse(documents)
+
+        let draft = try XCTUnwrap(drafts.first)
+        XCTAssertEqual(draft.id, "draft:nrc-vendor-inspection:ml23331a790")
+        XCTAssertEqual(draft.subjectEntityID, "company:thermo-fisher-scientific")
+        XCTAssertEqual(draft.predicate, .inspectedBy)
+        XCTAssertEqual(draft.objectName, "U.S. Nuclear Regulatory Commission")
+        XCTAssertEqual(draft.evidenceType, .regulatoryInspection)
+        XCTAssertEqual(draft.confidenceScore, 72)
+    }
+
     func testManualAdapterRequiresLocalFile() async throws {
         do {
             _ = try await ManualASMEImportAdapter().fetch(configuration: AdapterConfiguration())

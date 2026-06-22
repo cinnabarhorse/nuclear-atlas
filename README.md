@@ -18,6 +18,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges.
 - SEC public company ticker/exchange enrichment for direct ANS supplier matches, modeled as source-backed metadata rather than live financial data.
+- NRC vendor QA inspection seed with 25 official inspection-report rows for suppliers, facilities, QA/Part 21 scopes, and regulator-backed `inspected_by` evidence.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
 
@@ -58,7 +59,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, and SEC ticker-match files.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public seed lives under [data/public](data/public) as ANS Buyers Guide company, category, relationship, manifest, SEC ticker-match, and NRC vendor-inspection metadata files.
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.
@@ -89,7 +90,7 @@ Sources/CoreModels       domain models and enums
 Sources/GraphStore       GRDB migrations, repositories, demo/public seeds, import/export persistence
 Sources/GraphEngine      graph snapshot, filters, force layout, pathfinding
 Sources/ImportPipeline   CSV/JSON imports, claim normalization, review queue
-Sources/DataSources      v0.1 source adapter stubs
+Sources/DataSources      local source adapters and future fetcher interfaces
 Sources/Scoring          confidence and source quality scoring
 Sources/Views            SwiftUI screens and graph canvas
 Sources/Utilities        deterministic IDs, URL normalization, CSV parsing, date parsing

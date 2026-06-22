@@ -36,7 +36,7 @@ let package = Package(
             ],
             path: "Sources/GraphStore"
         ),
-        .target(name: "DataSources", dependencies: ["CoreModels", "ImportPipeline"], path: "Sources/DataSources"),
+        .target(name: "DataSources", dependencies: ["CoreModels", "ImportPipeline", "Utilities"], path: "Sources/DataSources"),
         .target(
             name: "Views",
             dependencies: ["CoreModels", "GraphEngine", "GraphStore", "ImportPipeline", "Scoring", "Utilities"],

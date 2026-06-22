@@ -35,11 +35,20 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(publicMarketRelationships, PublicMarketSeedDataset.minimumRelationshipCount)
+        let nrcVendorInspectionRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [NRCVendorInspectionSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(nrcVendorInspectionRelationships, NRCVendorInspectionSeedDataset.minimumRelationshipCount)
         let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
         XCTAssertEqual(bwxt.publicStatus, .public)
         XCTAssertEqual(bwxt.ticker, "BWXT")
         XCTAssertEqual(bwxt.exchange, "NYSE")
         XCTAssertNotNil(try database.entity(id: "security:bwxt-listed-security"))
+        XCTAssertNotNil(try database.entity(id: "company:doosan-enerbility"))
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
@@ -60,6 +69,9 @@ final class GraphStoreTests: XCTestCase {
         let supplierGraph = try database.loadGraph(filters: GraphFilters(searchQuery: "Westinghouse Electric Co. LLC"))
         XCTAssertGreaterThan(supplierGraph.edges.count, 100)
         XCTAssertTrue(supplierGraph.edges.contains { $0.sourceID == "company:westinghouse-electric-co-llc" })
+        XCTAssertTrue(supplierGraph.edges.contains { $0.predicate == .inspectedBy })
+        let nrcSearch = try database.searchCatalog("ML23331A790")
+        XCTAssertTrue(nrcSearch.contains { $0.relationshipID == "rel:nrc-vendor-inspection:ml23331a790" })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
@@ -73,11 +85,13 @@ final class GraphStoreTests: XCTestCase {
         let relationshipsURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_company_categories.csv")
         let manifestURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_manifest.json")
         let secMatchesURL = packageRoot.appendingPathComponent("data/public/sec_company_ticker_matches.csv")
+        let nrcInspectionsURL = packageRoot.appendingPathComponent("data/public/nrc_vendor_inspection_reports.csv")
         let companies = try String(contentsOf: companiesURL, encoding: .utf8)
         let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
         let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
         let manifest = try String(contentsOf: manifestURL, encoding: .utf8)
         let secMatches = try String(contentsOf: secMatchesURL, encoding: .utf8)
+        let nrcInspections = try String(contentsOf: nrcInspectionsURL, encoding: .utf8)
 
         XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
         XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
@@ -97,6 +111,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(secMatches.contains("company:bwx-technologies-inc,\"BWX Technologies, Inc.\",security:bwxt-listed-security"))
         XCTAssertTrue(secMatches.contains("company:centrus-energy-corp,Centrus Energy Corp.,security:leu-listed-security"))
         XCTAssertTrue(secMatches.contains("https://www.sec.gov/files/company_tickers_exchange.json"))
+        XCTAssertGreaterThanOrEqual(nrcInspections.split(whereSeparator: \.isNewline).count, 26)
+        XCTAssertTrue(nrcInspections.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC,company,US,Westinghouse Electric Company,2026-01-13,ML25352A091"))
+        XCTAssertTrue(nrcInspections.contains("company:doosan-enerbility,Doosan Enerbility,company,KR,Doosan Enerbility,2024-07-08,ML24177A154"))
+        XCTAssertTrue(nrcInspections.contains("https://www.nrc.gov/docs/ML2333/ML23331A790.pdf"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
@@ -256,6 +274,18 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bwxt.qualifiedSourceCount, 1)
         XCTAssertTrue(bwxt.componentNames.contains("Carbon Steel, Seamless"))
         XCTAssertFalse(bwxt.componentNames.contains("Seamless"))
+        let thermo = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
+        XCTAssertEqual(thermo.entity.ticker, "TMO")
+        XCTAssertGreaterThanOrEqual(thermo.qualifiedSourceCount, 2)
+        let curtissWright = try XCTUnwrap(secQualifiedCandidates.first { $0.entity.id == "company:curtiss-wright" })
+        XCTAssertEqual(curtissWright.entity.ticker, "CW")
+        XCTAssertGreaterThanOrEqual(curtissWright.qualifiedSourceCount, 3)
+        let thermoSummaries = try database.relationshipSummaries(entityID: "company:thermo-fisher-scientific")
+        XCTAssertTrue(thermoSummaries.contains { summary in
+            summary.predicate == .inspectedBy
+                && summary.targetLabel == "U.S. Nuclear Regulatory Commission"
+                && summary.bestSourceTrust == 90
+        })
 
         let nrcDraft = ClaimDraft(
             id: "draft:nrc-qualified-source",

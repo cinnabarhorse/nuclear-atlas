@@ -288,21 +288,33 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: [PublicMarketSeedDataset.scope]
             ) ?? 0
         }
+        let nrcVendorInspectionRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [NRCVendorInspectionSeedDataset.scope]
+            ) ?? 0
+        }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
         let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
         let shouldSeedPublicMarket = isFirstSeed || publicMarketRelationshipCount < PublicMarketSeedDataset.minimumRelationshipCount
-        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket else { return }
+        let shouldSeedNRCVendorInspections = isFirstSeed || nrcVendorInspectionRelationshipCount < NRCVendorInspectionSeedDataset.minimumRelationshipCount
+        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
             let publicSeed = shouldSeedPublicDirectory ? PublicSeedDataset.make() : nil
             let publicMarketSeed = shouldSeedPublicMarket ? PublicMarketSeedDataset.make() : nil
+            let nrcVendorInspectionSeed = shouldSeedNRCVendorInspections ? NRCVendorInspectionSeedDataset.make() : nil
             if shouldSeedPublicDirectory {
                 try Self.clearGeneratedPublicSeed(db)
             }
             if shouldSeedPublicMarket {
                 try Self.clearGeneratedPublicMarketSeed(db)
+            }
+            if shouldSeedNRCVendorInspections {
+                try Self.clearGeneratedNRCVendorInspectionSeed(db)
             }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
@@ -322,6 +334,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for source in publicMarketSeed?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
+            for source in nrcVendorInspectionSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
             for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
@@ -329,6 +344,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEntity(entity, db: db)
             }
             for entity in publicMarketSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in nrcVendorInspectionSeed?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for relationship in demo?.relationships ?? [] {
@@ -340,6 +358,9 @@ public final class AtlasDatabase: @unchecked Sendable {
             for relationship in publicMarketSeed?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
+            for relationship in nrcVendorInspectionSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
             for evidence in demo?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
@@ -347,6 +368,9 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEvidence(evidence, db: db)
             }
             for evidence in publicMarketSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in nrcVendorInspectionSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
@@ -1296,6 +1320,26 @@ private extension AtlasDatabase {
                   SELECT 1 FROM relationships
                   WHERE relationships.subject_entity_id = entities.id
                      OR relationships.object_entity_id = entities.id
+              )
+            """)
+    }
+
+    static func clearGeneratedNRCVendorInspectionSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [NRCVendorInspectionSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [NRCVendorInspectionSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE id LIKE 'source:nrc:vendor-inspection:%'
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
               )
             """)
     }
