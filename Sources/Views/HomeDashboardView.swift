@@ -96,6 +96,10 @@ private struct PublicEquityResearchSection: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 92)
                     .onSubmit(model.applyPublicEquityFilters)
+                TextField("Component", text: $model.publicEquityComponentQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 150)
+                    .onSubmit(model.applyPublicEquityFilters)
                 Toggle("Reg/cert/filing", isOn: $model.publicEquityRequiresQualifiedSource)
                     .toggleStyle(.checkbox)
                     .onChange(of: model.publicEquityRequiresQualifiedSource) {
@@ -104,12 +108,32 @@ private struct PublicEquityResearchSection: View {
                 Button {
                     model.applyPublicEquityFilters()
                 } label: {
-                    Label("Apply", systemImage: "line.3.horizontal.decrease.circle")
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                }
+                .help("Apply public issuer filters")
+            }
+
+            HStack(spacing: 6) {
+                ForEach(componentShortcuts, id: \.query) { shortcut in
+                    Button {
+                        model.applyPublicEquityComponentFilter(shortcut.query)
+                    } label: {
+                        Text(shortcut.label)
+                    }
+                    .controlSize(.small)
+                }
+                if !model.publicEquityComponentQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        model.applyPublicEquityComponentFilter("")
+                    } label: {
+                        Label("Clear", systemImage: "xmark.circle")
+                    }
+                    .controlSize(.small)
                 }
             }
 
             if model.publicEquityCandidates.isEmpty {
-                Text("No public companies match the current confidence filter.")
+                Text("No public companies match the current filters.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.publicEquityCandidates.prefix(8)) { candidate in
@@ -173,6 +197,17 @@ private struct PublicEquityResearchSection: View {
                 }
             }
         }
+    }
+
+    private var componentShortcuts: [(label: String, query: String)] {
+        [
+            ("Forgings", "forgings"),
+            ("Valves", "valves"),
+            ("Pumps", "pumps"),
+            ("Fuel", "fuel"),
+            ("Testing", "testing"),
+            ("I&C", "I&C")
+        ]
     }
 }
 

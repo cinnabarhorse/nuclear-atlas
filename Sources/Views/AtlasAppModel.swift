@@ -104,6 +104,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public var publicEquityMinimumMarketCapMillions = ""
     @Published public var publicEquityMaximumMarketCapMillions = ""
     @Published public var publicEquityRequiresQualifiedSource = false
+    @Published public var publicEquityComponentQuery = ""
     @Published public var pathStartQuery = ""
     @Published public var pathEndQuery = ""
     @Published public var pathStartID = ""
@@ -363,7 +364,8 @@ public final class AtlasAppModel: ObservableObject {
             minimumConfidence: filters.minimumConfidence,
             minimumManualMarketCapUSD: bounds.minimum,
             maximumManualMarketCapUSD: bounds.maximum,
-            requiresQualifiedSource: publicEquityRequiresQualifiedSource
+            requiresQualifiedSource: publicEquityRequiresQualifiedSource,
+            componentQuery: publicEquityComponentQuery
         )
         duplicateCandidates = try database.duplicateEntityCandidates()
     }
@@ -375,6 +377,11 @@ public final class AtlasAppModel: ObservableObject {
         } catch {
             report(error)
         }
+    }
+
+    public func applyPublicEquityComponentFilter(_ query: String) {
+        publicEquityComponentQuery = query
+        applyPublicEquityFilters()
     }
 
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {

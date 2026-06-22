@@ -608,7 +608,8 @@ public final class AtlasDatabase: @unchecked Sendable {
         minimumConfidence: Int = 50,
         minimumManualMarketCapUSD: Int? = nil,
         maximumManualMarketCapUSD: Int? = nil,
-        requiresQualifiedSource: Bool = false
+        requiresQualifiedSource: Bool = false,
+        componentQuery: String? = nil
     ) throws -> [PublicEquityCandidate] {
         try dbQueue.read { db in
             let rows = try Row.fetchAll(db, sql: """
@@ -659,6 +660,7 @@ public final class AtlasDatabase: @unchecked Sendable {
                     requiresQualifiedSource ? 1 : 0
                 ])
 
+            let componentTokens = Self.componentFilterTokens(componentQuery)
             let candidates = rows.map { row in
                 let entity = Self.entity(from: row)
                 let relationshipCount: Int = row["relationship_count"]
@@ -696,7 +698,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                     componentNames: Array(Set(components + exposureComponents)).sorted()
                 )
             }
-            return candidates.sorted { lhs, rhs in
+            let filteredCandidates = componentTokens.isEmpty ? candidates : candidates.filter { candidate in
+                candidate.componentNames.contains { component in
+                    Self.componentName(component, matches: componentTokens)
+                }
+            }
+            return filteredCandidates.sorted { lhs, rhs in
                 if lhs.researchScore != rhs.researchScore { return lhs.researchScore > rhs.researchScore }
                 if lhs.qualifiedSourceCount != rhs.qualifiedSourceCount { return lhs.qualifiedSourceCount > rhs.qualifiedSourceCount }
                 if lhs.evidenceCount != rhs.evidenceCount { return lhs.evidenceCount > rhs.evidenceCount }
@@ -704,6 +711,42 @@ public final class AtlasDatabase: @unchecked Sendable {
                 return lhs.entity.canonicalName.localizedStandardCompare(rhs.entity.canonicalName) == .orderedAscending
             }
         }
+    }
+
+    private static func componentFilterTokens(_ query: String?) -> [String] {
+        guard let query else { return [] }
+        let normalized = normalizedComponentFilterText(query)
+        guard !normalized.isEmpty else { return [] }
+        if ["i c", "i and c", "ic"].contains(normalized) {
+            return ["instrumentation", "control"]
+        }
+        return normalized
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+            .filter { $0 != "and" }
+    }
+
+    private static func componentName(_ name: String, matches queryTokens: [String]) -> Bool {
+        let componentTokens = normalizedComponentFilterText(name)
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+        guard !queryTokens.isEmpty, !componentTokens.isEmpty else { return false }
+        return queryTokens.allSatisfy { queryToken in
+            componentTokens.contains { componentToken in
+                componentToken == queryToken || componentToken.hasPrefix(queryToken) || queryToken.hasPrefix(componentToken)
+            }
+        }
+    }
+
+    private static func normalizedComponentFilterText(_ value: String) -> String {
+        value
+            .lowercased()
+            .replacingOccurrences(of: "&", with: " and ")
+            .unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+            .reduce(into: "") { $0.append($1) }
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     public func coverageStats() throws -> AtlasCoverageStats {

@@ -25,7 +25,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
 - Duplicate entity candidate detection and merge tool.
 - Relationship pathfinder with searchable endpoint controls and alternative BFS paths from entity starts to entity, component, certification, reactor project, or reactor design targets; path queries build a focused local graph from the selected endpoints instead of relying only on the currently filtered canvas.
-- Public equity research list filtered by public status, confidence, evidence, source quality, component exposure, optional manually entered market-cap range, and regulator/certification/filing support, now ranked with deterministic research scores and source-signal labels.
+- Public equity research list filtered by public status, confidence, evidence, source quality, component exposure text, optional manually entered market-cap range, and regulator/certification/filing support, now ranked with deterministic research scores and source-signal labels.
 - Selected graph export to JSON and CSV, including relationship, evidence, and source metadata.
 - Source adapters for manual ASME/ANS local claim CSVs, NRC vendor inspection CSV metadata, local SEC EDGAR company ticker JSON metadata, and saved HTML/PDF/text source metadata; NRC inspection report metadata and SEC market exposure rows are seeded as curated public facts, not automatically crawled.
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.

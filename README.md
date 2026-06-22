@@ -14,7 +14,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
 - Node inspector with company evidence sorted by source strength, edge inspector, source-quality evidence panel, full company directory, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
-- Optional manually entered market-cap metadata, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
+- Optional manually entered market-cap metadata, component-category filtering, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Relationship pathfinder with searchable endpoint controls that builds a path-focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the capped graph canvas.

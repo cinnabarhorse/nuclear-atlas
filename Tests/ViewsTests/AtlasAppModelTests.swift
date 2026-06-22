@@ -158,6 +158,18 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertTrue(context.keyComponents.contains { $0.contains("Large forgings") })
         XCTAssertFalse(context.recentEvidence.isEmpty)
 
+        model.publicEquityComponentQuery = "forgings"
+        model.applyPublicEquityFilters()
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertFalse(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
+
+        model.publicEquityMinimumMarketCapMillions = ""
+        model.applyPublicEquityComponentFilter("carbon seamless")
+        XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
+        XCTAssertFalse(model.publicEquityCandidates.contains { $0.entity.id == "company:atlas-forge-works" })
+
+        model.applyPublicEquityComponentFilter("")
+        model.publicEquityMinimumMarketCapMillions = "2,000"
         model.publicEquityRequiresQualifiedSource = true
         model.applyPublicEquityFilters()
         XCTAssertTrue(model.publicEquityCandidates.isEmpty)

@@ -404,6 +404,11 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertGreaterThan(atlas.researchScore, 0)
         XCTAssertFalse(atlas.rankingSignals.isEmpty)
 
+        let forgingCandidates = try database.publicEquityCandidates(minimumConfidence: 50, componentQuery: "forgings")
+        XCTAssertTrue(forgingCandidates.contains { $0.entity.id == "company:atlas-forge-works" })
+        XCTAssertFalse(forgingCandidates.contains { $0.entity.id == "company:northstar-utility" })
+        XCTAssertFalse(forgingCandidates.contains { $0.componentNames.isEmpty })
+
         let largeCaps = try database.publicEquityCandidates(minimumConfidence: 50, minimumManualMarketCapUSD: 2_000_000_000)
         XCTAssertTrue(largeCaps.contains { $0.entity.id == "company:atlas-forge-works" })
         XCTAssertFalse(largeCaps.contains { $0.entity.id == "company:northstar-utility" })
@@ -421,6 +426,8 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(bwxt.componentNames.contains("Carbon Steel, Seamless"))
         XCTAssertFalse(bwxt.componentNames.contains("Seamless"))
         XCTAssertTrue(bwxt.rankingSignals.contains { $0.contains("evidence") })
+        let seamlessCandidates = try database.publicEquityCandidates(minimumConfidence: 50, componentQuery: "carbon seamless")
+        XCTAssertTrue(seamlessCandidates.contains { $0.entity.id == "company:bwx-technologies-inc" })
         let geVernova = try XCTUnwrap(candidates.first { $0.entity.id == "company:ge-vernova-inc" })
         XCTAssertEqual(geVernova.entity.ticker, "GEV")
         XCTAssertFalse(geVernova.componentNames.isEmpty)
