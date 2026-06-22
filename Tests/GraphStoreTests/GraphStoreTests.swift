@@ -63,6 +63,21 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(atlas.evidenceCount, 1)
     }
 
+    func testGraphFiltersByCountryAndConfidenceTier() throws {
+        let database = try AtlasDatabase.inMemory()
+        try database.seedDemoIfNeeded()
+
+        let canada = try database.loadGraph(filters: GraphFilters(countryCodes: ["CA"], minimumConfidence: 0))
+        XCTAssertTrue(canada.nodes.contains { $0.id == "company:isotope-valve-systems" })
+        XCTAssertTrue(canada.edges.allSatisfy { edge in
+            edge.sourceID == "company:isotope-valve-systems" || edge.targetID == "company:isotope-valve-systems"
+        })
+
+        let qualified = try database.loadGraph(filters: GraphFilters(minimumConfidence: 0, confidenceTiers: [.qualifiedOrCapable]))
+        XCTAssertFalse(qualified.edges.isEmpty)
+        XCTAssertTrue(qualified.edges.allSatisfy { $0.confidenceTier == .qualifiedOrCapable })
+    }
+
     func testDuplicateEntityCandidatesCanMergeImportedCompany() throws {
         let database = try AtlasDatabase.inMemory()
         try database.seedDemoIfNeeded()

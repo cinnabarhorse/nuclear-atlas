@@ -10,7 +10,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
-- Graph explorer with Canvas rendering, pan, zoom, search, filters, node selection, edge selection, confidence threshold, and inferred-link hiding by default.
+- Graph explorer with Canvas rendering, pan, zoom, search, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, and source-backed relationship summaries.
 - Component taxonomy view.

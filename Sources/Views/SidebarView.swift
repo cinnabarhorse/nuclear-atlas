@@ -75,6 +75,22 @@ struct SidebarView: View {
                         Text("State-owned").tag(PublicStatus.stateOwned)
                         Text("Subsidiary").tag(PublicStatus.subsidiary)
                     }
+
+                    DisclosureGroup("Confidence tiers") {
+                        ForEach(ConfidenceTier.allCases, id: \.self) { tier in
+                            Toggle(tier.displayName, isOn: Binding(
+                                get: { model.filters.confidenceTiers.contains(tier) },
+                                set: { isOn in
+                                    if isOn {
+                                        model.filters.confidenceTiers.insert(tier)
+                                    } else {
+                                        model.filters.confidenceTiers.remove(tier)
+                                    }
+                                    model.applyFilters()
+                                }
+                            ))
+                        }
+                    }
                 }
 
                 Section("Components") {
@@ -90,6 +106,28 @@ struct SidebarView: View {
                                 model.applyFilters()
                             }
                         ))
+                    }
+                }
+
+                Section("Countries") {
+                    if countryCodes.isEmpty {
+                        Text("No country metadata")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(countryCodes, id: \.self) { code in
+                            Toggle(code, isOn: Binding(
+                                get: { model.filters.countryCodes.contains(code) },
+                                set: { isOn in
+                                    if isOn {
+                                        model.filters.countryCodes.insert(code)
+                                    } else {
+                                        model.filters.countryCodes.remove(code)
+                                    }
+                                    model.applyFilters()
+                                }
+                            ))
+                        }
                     }
                 }
 
@@ -125,6 +163,10 @@ struct SidebarView: View {
             .padding(10)
             .background(.bar)
         }
+    }
+
+    private var countryCodes: [String] {
+        Array(Set(model.allEntities.compactMap(\.countryCode))).sorted()
     }
 
     private func icon(for type: EntityType) -> String {

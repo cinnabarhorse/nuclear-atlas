@@ -408,6 +408,10 @@ public final class AtlasDatabase: @unchecked Sendable {
                     hidden += 1
                     continue
                 }
+                guard filters.confidenceTiers.isEmpty || filters.confidenceTiers.contains(relationship.confidenceTier) else {
+                    hidden += 1
+                    continue
+                }
                 guard filters.predicates.isEmpty || filters.predicates.contains(relationship.predicate) else {
                     hidden += 1
                     continue
