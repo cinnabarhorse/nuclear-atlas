@@ -475,6 +475,20 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: [ReactorProjectSeedDataset.scope]
             ) ?? 0
         }
+        let neiComponentMapRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [NEIComponentMapSeedDataset.scope]
+            ) ?? 0
+        }
+        let iaeaPRISRelationshipCount = try dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [IAEAPRISSeedDataset.scope]
+            ) ?? 0
+        }
         let isFirstSeed = count == 0
         let shouldSeedDemo = isFirstSeed || hasDemoSource
         let shouldSeedPublicDirectory = isFirstSeed || publicSeedRelationshipCount < PublicSeedDataset.minimumRelationshipCount
@@ -482,7 +496,9 @@ public final class AtlasDatabase: @unchecked Sendable {
         let shouldSeedNRCVendorInspections = isFirstSeed || nrcVendorInspectionRelationshipCount < NRCVendorInspectionSeedDataset.minimumRelationshipCount
         let shouldSeedASMENuclearCertificates = isFirstSeed || asmeNuclearCertificateRelationshipCount < ASMENuclearCertificateSeedDataset.minimumRelationshipCount
         let shouldSeedReactorProjects = isFirstSeed || reactorProjectRelationshipCount < ReactorProjectSeedDataset.minimumRelationshipCount
-        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections || shouldSeedASMENuclearCertificates || shouldSeedReactorProjects else { return }
+        let shouldSeedNEIComponentMap = isFirstSeed || neiComponentMapRelationshipCount < NEIComponentMapSeedDataset.minimumRelationshipCount
+        let shouldSeedIAEAPRIS = isFirstSeed || iaeaPRISRelationshipCount < IAEAPRISSeedDataset.minimumRelationshipCount
+        guard shouldSeedDemo || shouldSeedPublicDirectory || shouldSeedPublicMarket || shouldSeedNRCVendorInspections || shouldSeedASMENuclearCertificates || shouldSeedReactorProjects || shouldSeedNEIComponentMap || shouldSeedIAEAPRIS else { return }
 
         try dbQueue.write { db in
             let demo = shouldSeedDemo ? DemoDataset.make() : nil
@@ -491,6 +507,8 @@ public final class AtlasDatabase: @unchecked Sendable {
             let nrcVendorInspectionSeed = shouldSeedNRCVendorInspections ? NRCVendorInspectionSeedDataset.make() : nil
             let asmeNuclearCertificateSeed = shouldSeedASMENuclearCertificates ? ASMENuclearCertificateSeedDataset.make() : nil
             let reactorProjectSeed = shouldSeedReactorProjects ? ReactorProjectSeedDataset.make() : nil
+            let neiComponentMapSeed = shouldSeedNEIComponentMap ? NEIComponentMapSeedDataset.make() : nil
+            let iaeaPRISSeed = shouldSeedIAEAPRIS ? IAEAPRISSeedDataset.make() : nil
             if shouldSeedPublicDirectory {
                 try Self.clearGeneratedPublicSeed(db)
             }
@@ -506,10 +524,19 @@ public final class AtlasDatabase: @unchecked Sendable {
             if shouldSeedReactorProjects {
                 try Self.clearGeneratedReactorProjectSeed(db)
             }
+            if shouldSeedNEIComponentMap {
+                try Self.clearGeneratedNEIComponentMapSeed(db)
+            }
+            if shouldSeedIAEAPRIS {
+                try Self.clearGeneratedIAEAPRISSeed(db)
+            }
             for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
             }
             for component in publicSeed?.components ?? [] {
+                try Self.insertComponent(component, db: db)
+            }
+            for component in neiComponentMapSeed?.components ?? [] {
                 try Self.insertComponent(component, db: db)
             }
             for certification in demo?.certifications ?? [] {
@@ -536,6 +563,12 @@ public final class AtlasDatabase: @unchecked Sendable {
             for source in reactorProjectSeed?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
+            for source in neiComponentMapSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
+            for source in iaeaPRISSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
             for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
@@ -552,6 +585,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEntity(entity, db: db)
             }
             for entity in reactorProjectSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in neiComponentMapSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for entity in iaeaPRISSeed?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
             for relationship in demo?.relationships ?? [] {
@@ -572,6 +611,12 @@ public final class AtlasDatabase: @unchecked Sendable {
             for relationship in reactorProjectSeed?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
+            for relationship in neiComponentMapSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
+            for relationship in iaeaPRISSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
             for evidence in demo?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
@@ -588,6 +633,12 @@ public final class AtlasDatabase: @unchecked Sendable {
                 try Self.insertEvidence(evidence, db: db)
             }
             for evidence in reactorProjectSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in neiComponentMapSeed?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in iaeaPRISSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
@@ -2278,6 +2329,71 @@ private extension AtlasDatabase {
                   SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
               )
             """)
+    }
+
+    static func clearGeneratedNEIComponentMapSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [NEIComponentMapSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [NEIComponentMapSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """, arguments: [NEIComponentMapSeedDataset.sourceID])
+        try db.execute(sql: """
+            DELETE FROM entities
+            WHERE id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships
+                  WHERE relationships.subject_entity_id = entities.id
+                     OR relationships.object_entity_id = entities.id
+              )
+            """, arguments: [NEIComponentMapSeedDataset.sourceEntityID])
+        try db.execute(sql: """
+            DELETE FROM components
+            WHERE id LIKE 'component:nei-%'
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships WHERE relationships.object_component_id = components.id
+              )
+            """)
+    }
+
+    static func clearGeneratedIAEAPRISSeed(_ db: Database) throws {
+        try db.execute(sql: """
+            DELETE FROM evidence
+            WHERE relationship_id IN (
+                SELECT id FROM relationships WHERE relationship_scope = ?
+            )
+            """, arguments: [IAEAPRISSeedDataset.scope])
+        try db.execute(
+            sql: "DELETE FROM relationships WHERE relationship_scope = ?",
+            arguments: [IAEAPRISSeedDataset.scope]
+        )
+        try db.execute(sql: """
+            DELETE FROM sources
+            WHERE id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM evidence WHERE evidence.source_id = sources.id
+              )
+            """, arguments: [IAEAPRISSeedDataset.sourceID])
+        try db.execute(sql: """
+            DELETE FROM entities
+            WHERE id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM relationships
+                  WHERE relationships.subject_entity_id = entities.id
+                     OR relationships.object_entity_id = entities.id
+              )
+            """, arguments: [IAEAPRISSeedDataset.sourceEntityID])
     }
 
     static func insertEntity(_ entity: Entity, db: Database) throws {

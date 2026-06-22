@@ -59,18 +59,34 @@ final class GraphStoreTests: XCTestCase {
             ) ?? 0
         }
         XCTAssertGreaterThanOrEqual(reactorProjectRelationships, ReactorProjectSeedDataset.minimumRelationshipCount)
+        let neiComponentMapRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [NEIComponentMapSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(neiComponentMapRelationships, NEIComponentMapSeedDataset.minimumRelationshipCount)
+        let iaeaPRISRelationships = try database.dbQueue.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM relationships WHERE relationship_scope = ?",
+                arguments: [IAEAPRISSeedDataset.scope]
+            ) ?? 0
+        }
+        XCTAssertGreaterThanOrEqual(iaeaPRISRelationships, IAEAPRISSeedDataset.minimumRelationshipCount)
         let coverage = try database.coverageStats()
         XCTAssertGreaterThanOrEqual(coverage.companyCount, PublicSeedDataset.minimumCompanyEntityCount)
         XCTAssertGreaterThanOrEqual(coverage.publicCompanyCount, PublicMarketSeedDataset.listingCount + 15)
-        XCTAssertGreaterThanOrEqual(coverage.marketLinkedCompanyCount, 145)
+        XCTAssertGreaterThanOrEqual(coverage.marketLinkedCompanyCount, 155)
         XCTAssertGreaterThanOrEqual(coverage.evidenceCount, PublicSeedDataset.minimumRelationshipCount)
         XCTAssertGreaterThanOrEqual(coverage.sourceCount, PublicSeedDataset.directoryProfileCount)
-        XCTAssertEqual(coverage.companyCount, 886)
-        XCTAssertEqual(coverage.marketLinkedCompanyCount, 148)
-        XCTAssertEqual(coverage.componentCount, 2_456)
-        XCTAssertEqual(coverage.relationshipCount, 30_220)
-        XCTAssertEqual(coverage.evidenceCount, 30_219)
-        XCTAssertEqual(coverage.sourceCount, 1_081)
+        XCTAssertEqual(coverage.companyCount, 888)
+        XCTAssertEqual(coverage.marketLinkedCompanyCount, 158)
+        XCTAssertEqual(coverage.componentCount, 2_492)
+        XCTAssertEqual(coverage.relationshipCount, 30_271)
+        XCTAssertEqual(coverage.evidenceCount, 30_270)
+        XCTAssertEqual(coverage.sourceCount, 1_083)
         let bwxt = try XCTUnwrap(try database.entity(id: "company:bwx-technologies-inc"))
         XCTAssertEqual(bwxt.publicStatus, .public)
         XCTAssertEqual(bwxt.ticker, "BWXT")
@@ -96,10 +112,18 @@ final class GraphStoreTests: XCTestCase {
         let emerson = try XCTUnwrap(try database.entity(id: "company:emerson-electric-co"))
         XCTAssertEqual(emerson.publicStatus, .public)
         XCTAssertEqual(emerson.ticker, "EMR")
+        let l3harris = try XCTUnwrap(try database.entity(id: "company:l3harris-technologies-inc"))
+        XCTAssertEqual(l3harris.publicStatus, .public)
+        XCTAssertEqual(l3harris.ticker, "LHX")
+        let brookfield = try XCTUnwrap(try database.entity(id: "company:brookfield-corp"))
+        XCTAssertEqual(brookfield.publicStatus, .public)
+        XCTAssertEqual(brookfield.ticker, "BN")
         XCTAssertNotNil(try database.entity(id: "company:nuscale-power-corp"))
         XCTAssertNotNil(try database.entity(id: "security:bwxt-listed-security"))
         XCTAssertNotNil(try database.entity(id: "security:so-listed-security"))
         XCTAssertNotNil(try database.entity(id: "security:gev-listed-security"))
+        XCTAssertNotNil(try database.entity(id: "security:lhx-listed-security"))
+        XCTAssertNotNil(try database.entity(id: "security:bn-listed-security"))
         XCTAssertNotNil(try database.entity(id: "company:doosan-enerbility"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-3"))
         XCTAssertNotNil(try database.entity(id: "reactor_project:vogtle-unit-4"))
@@ -110,6 +134,10 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertNotNil(try database.entity(id: "reactor_design:epr"))
         XCTAssertNotNil(try database.entity(id: "reactor_design:bwrx-300"))
         XCTAssertNotNil(try database.entity(id: "reactor_design:natrium"))
+        XCTAssertNotNil(try database.entity(id: NEIComponentMapSeedDataset.sourceEntityID))
+        XCTAssertNotNil(try database.entity(id: IAEAPRISSeedDataset.sourceEntityID))
+        XCTAssertTrue(try database.components().contains { $0.id == "component:nei-reactor-coolant-pump" })
+        XCTAssertTrue(try database.components().contains { $0.id == "component:nei-large-forgings" })
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
@@ -166,6 +194,12 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(natriumSearch.contains { $0.entityID == "reactor_design:natrium" })
         let nrcSearch = try database.searchCatalog("ML23331A790")
         XCTAssertTrue(nrcSearch.contains { $0.relationshipID == "rel:nrc-vendor-inspection:ml23331a790" })
+        let neiSearch = try database.searchCatalog("NEI Supply Chain Map")
+        XCTAssertTrue(neiSearch.contains { $0.category == .source && $0.relationshipID?.hasPrefix("rel:nei-component-map:") == true })
+        let neiComponentSearch = try database.searchCatalog("Reactor Coolant Pump")
+        XCTAssertTrue(neiComponentSearch.contains { $0.componentID == "component:nei-reactor-coolant-pump" })
+        let prisSearch = try database.searchCatalog("IAEA PRIS")
+        XCTAssertTrue(prisSearch.contains { $0.category == .source && $0.relationshipID?.hasPrefix("rel:iaea-pris:") == true })
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
     }
 
@@ -182,6 +216,8 @@ final class GraphStoreTests: XCTestCase {
         let nrcInspectionsURL = packageRoot.appendingPathComponent("data/public/nrc_vendor_inspection_reports.csv")
         let asmeCertificatesURL = packageRoot.appendingPathComponent("data/public/asme_nuclear_certificates.csv")
         let reactorProjectRelationshipsURL = packageRoot.appendingPathComponent("data/public/reactor_project_relationships.csv")
+        let neiComponentMapURL = packageRoot.appendingPathComponent("data/public/nei_component_map.csv")
+        let iaeaPRISProjectReferencesURL = packageRoot.appendingPathComponent("data/public/iaea_pris_project_references.csv")
         let companies = try String(contentsOf: companiesURL, encoding: .utf8)
         let categories = try String(contentsOf: categoriesURL, encoding: .utf8)
         let relationships = try String(contentsOf: relationshipsURL, encoding: .utf8)
@@ -190,6 +226,8 @@ final class GraphStoreTests: XCTestCase {
         let nrcInspections = try String(contentsOf: nrcInspectionsURL, encoding: .utf8)
         let asmeCertificates = try String(contentsOf: asmeCertificatesURL, encoding: .utf8)
         let reactorProjectRelationships = try String(contentsOf: reactorProjectRelationshipsURL, encoding: .utf8)
+        let neiComponentMap = try String(contentsOf: neiComponentMapURL, encoding: .utf8)
+        let iaeaPRISProjectReferences = try String(contentsOf: iaeaPRISProjectReferencesURL, encoding: .utf8)
 
         XCTAssertGreaterThanOrEqual(companies.split(whereSeparator: \.isNewline).count, 641)
         XCTAssertGreaterThanOrEqual(categories.split(whereSeparator: \.isNewline).count, 2_453)
@@ -214,6 +252,11 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:ge-vernova-inc,GE Vernova Inc.,security:gev-listed-security"))
         XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:korea-electric-power-corp,Korea Electric Power Corp,security:kep-listed-security"))
         XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:emerson-electric-co,Emerson Electric Co,security:emr-listed-security"))
+        XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:l3harris-technologies-inc,\"L3Harris Technologies, Inc.\",security:lhx-listed-security"))
+        XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:mirion-technologies-inc,\"Mirion Technologies, Inc.\",security:mir-listed-security"))
+        XCTAssertTrue(secMatches.contains("public_parent_exposure_lead,company:brookfield-corp,Brookfield Corp,security:bn-listed-security"))
+        XCTAssertTrue(secMatches.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
+        XCTAssertTrue(secMatches.contains("company:ge-hitachi-nuclear-energy,GE Hitachi Nuclear Energy"))
         XCTAssertTrue(secMatches.contains("company:aecon,AECON,security:aegxf-listed-security"))
         XCTAssertTrue(secMatches.contains("company:bwx-technologies-inc,\"BWX Technologies, Inc.\",security:bwxt-listed-security"))
         XCTAssertTrue(secMatches.contains("company:centrus-energy-corp,Centrus Energy Corp.,security:leu-listed-security"))
@@ -239,6 +282,14 @@ final class GraphStoreTests: XCTestCase {
         XCTAssertTrue(reactorProjectRelationships.contains("reactor_project:sizewell-c,Sizewell C,uses_reactor_design,reactor_design:epr"))
         XCTAssertTrue(reactorProjectRelationships.contains("https://www.energy.gov/edf/vogtle"))
         XCTAssertTrue(reactorProjectRelationships.contains("https://www.opg.com/projects-services/projects/nuclear/smr/darlington-smr"))
+        XCTAssertGreaterThanOrEqual(neiComponentMap.split(whereSeparator: \.isNewline).count, 37)
+        XCTAssertTrue(neiComponentMap.contains("component:nei-reactor-coolant-pump,Reactor Coolant Pump,component:nei-nuclear-island"))
+        XCTAssertTrue(neiComponentMap.contains("component:nei-large-forgings,Large Forgings,component:nei-construction-and-site-services"))
+        XCTAssertTrue(neiComponentMap.contains("source:nei:new-nuclear-components-map"))
+        XCTAssertGreaterThanOrEqual(iaeaPRISProjectReferences.split(whereSeparator: \.isNewline).count, 3)
+        XCTAssertTrue(iaeaPRISProjectReferences.contains("reactor_project:vogtle-unit-3,VOGTLE-3,PWR,Operational,Waynesboro,1117,1250,2023-03-31"))
+        XCTAssertTrue(iaeaPRISProjectReferences.contains("reactor_project:vogtle-unit-4,VOGTLE-4,PWR,Operational,Waynesboro,1117,1250,2024-03-06"))
+        XCTAssertTrue(iaeaPRISProjectReferences.contains("https://pris.iaea.org/PRIS/CountryStatistics/CountryDetails.aspx?current=US"))
         XCTAssertFalse(companies.contains("https://www.ans.org/news/bg/,"))
     }
 
