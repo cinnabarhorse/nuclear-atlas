@@ -22,6 +22,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
 - Component bottleneck lens that ranks categories by supplier scarcity, criticality terms, source strength, and public issuer exposure, with direct actions to focus the graph or filter the public-equity research list.
 - Component taxonomy view with search and graph-filter selection.
+- Regional exposure lens that ranks supplier-country concentrations by company count, component breadth, public issuer exposure, scarce critical categories, and evidence strength, with direct graph-filter actions.
 - Watchlist notes, tags, open questions, persistence, and Markdown research-card export.
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
@@ -33,7 +34,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, bottleneck summaries, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, bottleneck and regional exposure summaries, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 
@@ -57,4 +58,4 @@ sh scripts/build-app.sh
 xcodebuild -project NuclearSupplyAtlas.xcodeproj -scheme NuclearSupplyAtlas -configuration Debug build
 ```
 
-Runtime checks should confirm launch, public seed company/category/relationship counts, component bottleneck actions, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+Runtime checks should confirm launch, public seed company/category/relationship counts, component bottleneck actions, regional exposure actions, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.

@@ -98,6 +98,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var selectedEntityRelationships: [RelationshipSummary] = []
     @Published public private(set) var publicEquityCandidates: [PublicEquityCandidate] = []
     @Published public private(set) var componentBottlenecks: [ComponentBottleneckSummary] = []
+    @Published public private(set) var countryExposures: [CountryExposureSummary] = []
     @Published public private(set) var duplicateCandidates: [EntityMergeCandidate] = []
     @Published public var reviewQueue = ImportReviewQueue()
     @Published public var filters = GraphFilters()
@@ -374,6 +375,7 @@ public final class AtlasAppModel: ObservableObject {
             componentQuery: publicEquityComponentQuery
         )
         componentBottlenecks = try database.componentBottleneckSummaries(minimumConfidence: filters.minimumConfidence)
+        countryExposures = try database.countryExposureSummaries(minimumConfidence: filters.minimumConfidence)
         duplicateCandidates = try database.duplicateEntityCandidates()
     }
 
@@ -410,6 +412,20 @@ public final class AtlasAppModel: ObservableObject {
         publicEquityComponentQuery = summary.component.name
         applyPublicEquityFilters()
         selectedSection = .home
+    }
+
+    public func focusCountryExposure(_ summary: CountryExposureSummary) {
+        filters.countryCodes = [summary.countryCode]
+        filters.selectedEntityID = nil
+        selectedEntity = nil
+        selectedRelationship = nil
+        evidenceDetails = []
+        selectedEntityEvidenceDetails = []
+        selectedEntityRelationships = []
+        searchQuery = ""
+        applyFilters()
+        selectedSection = .graph
+        statusMessage = "Focused \(summary.countryCode)"
     }
 
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {

@@ -53,6 +53,8 @@ struct HomeDashboardView: View {
                     }
                 }
 
+                RegionalExposureSection(model: model)
+
                 PublicEquityResearchSection(model: model)
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -70,6 +72,90 @@ struct HomeDashboardView: View {
             .padding(24)
         }
         .navigationTitle("Nuclear Supply Atlas")
+    }
+}
+
+private struct RegionalExposureSection: View {
+    @ObservedObject var model: AtlasAppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Regional Exposure")
+                    .font(.headline)
+                Spacer()
+                Text("\(model.countryExposures.count.formatted()) regions")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if model.countryExposures.isEmpty {
+                Text("No country-backed supplier relationships match the current confidence threshold.")
+                    .foregroundStyle(.secondary)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.countryExposures.prefix(8)) { summary in
+                        CountryExposureRow(summary: summary, model: model)
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct CountryExposureRow: View {
+    let summary: CountryExposureSummary
+    @ObservedObject var model: AtlasAppModel
+
+    var body: some View {
+        Button {
+            model.focusCountryExposure(summary)
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(summary.countryCode)
+                            .font(.subheadline.bold())
+                        Text("Score \(summary.exposureScore)")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(.quaternary)
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                    }
+
+                    HStack(spacing: 10) {
+                        Label("\(summary.supplierCount) suppliers", systemImage: "building.2")
+                        Label("\(summary.publicExposureCount) public", systemImage: "building.columns")
+                        Label("\(summary.componentCount) components", systemImage: "shippingbox")
+                        Label("\(summary.scarceCriticalComponentCount) scarce critical", systemImage: "exclamationmark.triangle")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                    if !summary.topComponents.isEmpty {
+                        Text(summary.topComponents.prefix(3).map { $0.component.name }.joined(separator: ", "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+
+                    if !summary.signals.isEmpty {
+                        Text(summary.signals.prefix(4).joined(separator: "; "))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+        .help("Focus graph on \(summary.countryCode) supplier relationships")
     }
 }
 

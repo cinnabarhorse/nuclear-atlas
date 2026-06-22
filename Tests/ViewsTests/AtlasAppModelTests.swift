@@ -145,6 +145,7 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 130)
         XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
         XCTAssertFalse(model.componentBottlenecks.isEmpty)
+        XCTAssertFalse(model.countryExposures.isEmpty)
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:deep-fission" })
@@ -195,6 +196,14 @@ final class AtlasAppModelTests: XCTestCase {
         model.researchPublicExposure(bottleneck)
         XCTAssertEqual(model.publicEquityComponentQuery, bottleneck.component.name)
         XCTAssertEqual(model.selectedSection, .home)
+
+        let country = try XCTUnwrap(model.countryExposures.first { $0.supplierCount > 0 })
+        model.focusCountryExposure(country)
+        XCTAssertEqual(model.filters.countryCodes, [country.countryCode])
+        XCTAssertEqual(model.selectedSection, .graph)
+        XCTAssertFalse(model.graph.edges.isEmpty)
+        let graphCompanyIDs = Set(model.graph.nodes.filter { $0.countryCode == country.countryCode }.map(\.id))
+        XCTAssertFalse(graphCompanyIDs.isEmpty)
     }
 
     func testImportFileLoadsLocalHTMLSourceDraft() throws {

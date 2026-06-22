@@ -141,6 +141,94 @@ public struct ComponentBottleneckSummary: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct CountryComponentExposure: Identifiable, Hashable, Sendable {
+    public var id: String { "\(countryCode)|\(component.id)" }
+    public var countryCode: String
+    public var component: Component
+    public var supplierCount: Int
+    public var publicExposureCount: Int
+    public var relationshipCount: Int
+    public var evidenceCount: Int
+    public var bestSourceTrust: Int
+    public var averageConfidence: Int
+    public var criticalityScore: Int
+    public var bottleneckScore: Int
+
+    public init(
+        countryCode: String,
+        component: Component,
+        supplierCount: Int,
+        publicExposureCount: Int,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        bestSourceTrust: Int,
+        averageConfidence: Int,
+        criticalityScore: Int,
+        bottleneckScore: Int
+    ) {
+        self.countryCode = countryCode
+        self.component = component
+        self.supplierCount = supplierCount
+        self.publicExposureCount = publicExposureCount
+        self.relationshipCount = relationshipCount
+        self.evidenceCount = evidenceCount
+        self.bestSourceTrust = bestSourceTrust
+        self.averageConfidence = averageConfidence
+        self.criticalityScore = criticalityScore
+        self.bottleneckScore = bottleneckScore
+    }
+}
+
+public struct CountryExposureSummary: Identifiable, Hashable, Sendable {
+    public var id: String { countryCode }
+    public var countryCode: String
+    public var companyCount: Int
+    public var supplierCount: Int
+    public var publicExposureCount: Int
+    public var componentCount: Int
+    public var relationshipCount: Int
+    public var evidenceCount: Int
+    public var qualifiedSourceCount: Int
+    public var bestSourceTrust: Int
+    public var criticalComponentCount: Int
+    public var scarceCriticalComponentCount: Int
+    public var exposureScore: Int
+    public var topComponents: [CountryComponentExposure]
+    public var signals: [String]
+
+    public init(
+        countryCode: String,
+        companyCount: Int,
+        supplierCount: Int,
+        publicExposureCount: Int,
+        componentCount: Int,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        qualifiedSourceCount: Int,
+        bestSourceTrust: Int,
+        criticalComponentCount: Int,
+        scarceCriticalComponentCount: Int,
+        exposureScore: Int,
+        topComponents: [CountryComponentExposure] = [],
+        signals: [String] = []
+    ) {
+        self.countryCode = countryCode
+        self.companyCount = companyCount
+        self.supplierCount = supplierCount
+        self.publicExposureCount = publicExposureCount
+        self.componentCount = componentCount
+        self.relationshipCount = relationshipCount
+        self.evidenceCount = evidenceCount
+        self.qualifiedSourceCount = qualifiedSourceCount
+        self.bestSourceTrust = bestSourceTrust
+        self.criticalComponentCount = criticalComponentCount
+        self.scarceCriticalComponentCount = scarceCriticalComponentCount
+        self.exposureScore = exposureScore
+        self.topComponents = topComponents
+        self.signals = signals
+    }
+}
+
 public struct AtlasCoverageStats: Hashable, Sendable {
     public var companyCount: Int
     public var publicCompanyCount: Int
@@ -1008,6 +1096,282 @@ public final class AtlasDatabase: @unchecked Sendable {
         }
         if criticalityScore >= 85 {
             signals.append("high criticality terms")
+        }
+        if bestSourceTrust >= 70 {
+            signals.append("high-trust source")
+        }
+        return signals
+    }
+
+    public func countryExposureSummaries(minimumConfidence: Int = 50, limit: Int = 16) throws -> [CountryExposureSummary] {
+        try dbQueue.read { db in
+            let componentRows = try Row.fetchAll(db, sql: """
+                WITH component_relationships AS (
+                    SELECT supplier.country_code,
+                           r.id AS relationship_id,
+                           r.object_component_id AS component_id,
+                           r.subject_entity_id AS supplier_id,
+                           r.confidence_score
+                    FROM relationships r
+                    JOIN entities supplier ON supplier.id = r.subject_entity_id
+                    WHERE r.object_component_id IS NOT NULL
+                      AND supplier.entity_type = 'company'
+                      AND supplier.country_code IS NOT NULL
+                      AND supplier.country_code != ''
+                      AND r.confidence_score >= ?
+                      AND COALESCE(r.relationship_scope, '') != 'demo'
+                ),
+                public_exposures AS (
+                    SELECT cr.country_code,
+                           cr.component_id,
+                           cr.supplier_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN entities public_supplier ON public_supplier.id = cr.supplier_id
+                    WHERE public_supplier.public_status = 'public'
+                    UNION
+                    SELECT cr.country_code,
+                           cr.component_id,
+                           exposure.subject_entity_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN relationships exposure ON exposure.object_entity_id = cr.supplier_id
+                    JOIN entities public_entity ON public_entity.id = exposure.subject_entity_id
+                    WHERE exposure.relationship_scope = ?
+                      AND public_entity.entity_type = 'company'
+                      AND public_entity.public_status = 'public'
+                )
+                SELECT cr.country_code,
+                       c.*,
+                       COUNT(DISTINCT cr.supplier_id) AS supplier_count,
+                       COUNT(DISTINCT pe.entity_id) AS public_exposure_count,
+                       COUNT(DISTINCT cr.relationship_id) AS relationship_count,
+                       COUNT(DISTINCT ev.id) AS evidence_count,
+                       COALESCE(MAX(s.trust_level), 0) AS best_source_trust,
+                       COALESCE(CAST(ROUND(AVG(cr.confidence_score)) AS INTEGER), 0) AS average_confidence
+                FROM component_relationships cr
+                JOIN components c ON c.id = cr.component_id
+                LEFT JOIN public_exposures pe ON pe.country_code = cr.country_code AND pe.component_id = cr.component_id
+                LEFT JOIN evidence ev ON ev.relationship_id = cr.relationship_id
+                LEFT JOIN sources s ON s.id = ev.source_id
+                GROUP BY cr.country_code, cr.component_id
+                """, arguments: [minimumConfidence, PublicMarketSeedDataset.scope])
+
+            var componentsByCountry: [String: [CountryComponentExposure]] = [:]
+            for row in componentRows {
+                let countryCode: String = row["country_code"]
+                let component = Self.component(from: row)
+                let supplierCount: Int = row["supplier_count"]
+                let publicExposureCount: Int = row["public_exposure_count"]
+                let relationshipCount: Int = row["relationship_count"]
+                let evidenceCount: Int = row["evidence_count"]
+                let bestSourceTrust: Int = row["best_source_trust"]
+                let averageConfidence: Int = row["average_confidence"]
+                let criticalityScore = Self.componentCriticalityScore(component)
+                let evidenceStrength = Self.componentEvidenceStrength(
+                    evidenceCount: evidenceCount,
+                    qualifiedSourceCount: 0,
+                    bestSourceTrust: bestSourceTrust,
+                    averageConfidence: averageConfidence
+                )
+                let bottleneckScore = min(100, BottleneckScorer().score(
+                    componentCriticality: criticalityScore,
+                    evidenceStrength: evidenceStrength,
+                    supplierCount: supplierCount
+                ) + min(10, publicExposureCount * 2))
+                componentsByCountry[countryCode, default: []].append(CountryComponentExposure(
+                    countryCode: countryCode,
+                    component: component,
+                    supplierCount: supplierCount,
+                    publicExposureCount: publicExposureCount,
+                    relationshipCount: relationshipCount,
+                    evidenceCount: evidenceCount,
+                    bestSourceTrust: bestSourceTrust,
+                    averageConfidence: averageConfidence,
+                    criticalityScore: criticalityScore,
+                    bottleneckScore: bottleneckScore
+                ))
+            }
+
+            let countryRows = try Row.fetchAll(db, sql: """
+                WITH country_companies AS (
+                    SELECT country_code,
+                           COUNT(DISTINCT id) AS company_count
+                    FROM entities
+                    WHERE entity_type = 'company'
+                      AND country_code IS NOT NULL
+                      AND country_code != ''
+                    GROUP BY country_code
+                ),
+                component_relationships AS (
+                    SELECT supplier.country_code,
+                           r.id AS relationship_id,
+                           r.object_component_id AS component_id,
+                           r.subject_entity_id AS supplier_id
+                    FROM relationships r
+                    JOIN entities supplier ON supplier.id = r.subject_entity_id
+                    WHERE r.object_component_id IS NOT NULL
+                      AND supplier.entity_type = 'company'
+                      AND supplier.country_code IS NOT NULL
+                      AND supplier.country_code != ''
+                      AND r.confidence_score >= ?
+                      AND COALESCE(r.relationship_scope, '') != 'demo'
+                ),
+                public_exposures AS (
+                    SELECT cr.country_code,
+                           cr.supplier_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN entities public_supplier ON public_supplier.id = cr.supplier_id
+                    WHERE public_supplier.public_status = 'public'
+                    UNION
+                    SELECT cr.country_code,
+                           exposure.subject_entity_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN relationships exposure ON exposure.object_entity_id = cr.supplier_id
+                    JOIN entities public_entity ON public_entity.id = exposure.subject_entity_id
+                    WHERE exposure.relationship_scope = ?
+                      AND public_entity.entity_type = 'company'
+                      AND public_entity.public_status = 'public'
+                ),
+                relationship_stats AS (
+                    SELECT cr.country_code,
+                           COUNT(DISTINCT cr.supplier_id) AS supplier_count,
+                           COUNT(DISTINCT cr.component_id) AS component_count,
+                           COUNT(DISTINCT cr.relationship_id) AS relationship_count,
+                           COUNT(DISTINCT ev.id) AS evidence_count,
+                           COUNT(DISTINCT CASE
+                               WHEN s.source_type IN ('regulator', 'standards_body', 'filing')
+                                OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
+                               THEN ev.id END
+                           ) AS qualified_source_count,
+                           COALESCE(MAX(s.trust_level), 0) AS best_source_trust
+                    FROM component_relationships cr
+                    LEFT JOIN evidence ev ON ev.relationship_id = cr.relationship_id
+                    LEFT JOIN sources s ON s.id = ev.source_id
+                    GROUP BY cr.country_code
+                ),
+                public_stats AS (
+                    SELECT country_code,
+                           COUNT(DISTINCT entity_id) AS public_exposure_count
+                    FROM public_exposures
+                    GROUP BY country_code
+                )
+                SELECT cc.country_code,
+                       cc.company_count,
+                       COALESCE(rs.supplier_count, 0) AS supplier_count,
+                       COALESCE(ps.public_exposure_count, 0) AS public_exposure_count,
+                       COALESCE(rs.component_count, 0) AS component_count,
+                       COALESCE(rs.relationship_count, 0) AS relationship_count,
+                       COALESCE(rs.evidence_count, 0) AS evidence_count,
+                       COALESCE(rs.qualified_source_count, 0) AS qualified_source_count,
+                       COALESCE(rs.best_source_trust, 0) AS best_source_trust
+                FROM country_companies cc
+                JOIN relationship_stats rs ON rs.country_code = cc.country_code
+                LEFT JOIN public_stats ps ON ps.country_code = cc.country_code
+                WHERE rs.relationship_count > 0
+                """, arguments: [minimumConfidence, PublicMarketSeedDataset.scope])
+
+            var summaries = countryRows.map { row in
+                let countryCode: String = row["country_code"]
+                let topComponents = (componentsByCountry[countryCode] ?? [])
+                    .sorted { lhs, rhs in
+                        if lhs.bottleneckScore != rhs.bottleneckScore { return lhs.bottleneckScore > rhs.bottleneckScore }
+                        if lhs.publicExposureCount != rhs.publicExposureCount { return lhs.publicExposureCount > rhs.publicExposureCount }
+                        if lhs.supplierCount != rhs.supplierCount { return lhs.supplierCount < rhs.supplierCount }
+                        return lhs.component.name.localizedStandardCompare(rhs.component.name) == .orderedAscending
+                    }
+                let criticalComponentCount = topComponents.filter { $0.criticalityScore >= 80 }.count
+                let scarceCriticalComponentCount = topComponents.filter { $0.criticalityScore >= 80 && $0.supplierCount <= 3 }.count
+                let companyCount: Int = row["company_count"]
+                let supplierCount: Int = row["supplier_count"]
+                let publicExposureCount: Int = row["public_exposure_count"]
+                let componentCount: Int = row["component_count"]
+                let relationshipCount: Int = row["relationship_count"]
+                let evidenceCount: Int = row["evidence_count"]
+                let qualifiedSourceCount: Int = row["qualified_source_count"]
+                let bestSourceTrust: Int = row["best_source_trust"]
+                let exposureScore = Self.countryExposureScore(
+                    supplierCount: supplierCount,
+                    publicExposureCount: publicExposureCount,
+                    componentCount: componentCount,
+                    criticalComponentCount: criticalComponentCount,
+                    scarceCriticalComponentCount: scarceCriticalComponentCount,
+                    evidenceCount: evidenceCount,
+                    bestSourceTrust: bestSourceTrust
+                )
+                return CountryExposureSummary(
+                    countryCode: countryCode,
+                    companyCount: companyCount,
+                    supplierCount: supplierCount,
+                    publicExposureCount: publicExposureCount,
+                    componentCount: componentCount,
+                    relationshipCount: relationshipCount,
+                    evidenceCount: evidenceCount,
+                    qualifiedSourceCount: qualifiedSourceCount,
+                    bestSourceTrust: bestSourceTrust,
+                    criticalComponentCount: criticalComponentCount,
+                    scarceCriticalComponentCount: scarceCriticalComponentCount,
+                    exposureScore: exposureScore,
+                    topComponents: Array(topComponents.prefix(4)),
+                    signals: Self.countryExposureSignals(
+                        supplierCount: supplierCount,
+                        publicExposureCount: publicExposureCount,
+                        criticalComponentCount: criticalComponentCount,
+                        scarceCriticalComponentCount: scarceCriticalComponentCount,
+                        qualifiedSourceCount: qualifiedSourceCount,
+                        bestSourceTrust: bestSourceTrust
+                    )
+                )
+            }
+
+            summaries.sort { lhs, rhs in
+                if lhs.exposureScore != rhs.exposureScore { return lhs.exposureScore > rhs.exposureScore }
+                if lhs.scarceCriticalComponentCount != rhs.scarceCriticalComponentCount {
+                    return lhs.scarceCriticalComponentCount > rhs.scarceCriticalComponentCount
+                }
+                if lhs.supplierCount != rhs.supplierCount { return lhs.supplierCount > rhs.supplierCount }
+                return lhs.countryCode.localizedStandardCompare(rhs.countryCode) == .orderedAscending
+            }
+            return Array(summaries.prefix(limit))
+        }
+    }
+
+    private static func countryExposureScore(
+        supplierCount: Int,
+        publicExposureCount: Int,
+        componentCount: Int,
+        criticalComponentCount: Int,
+        scarceCriticalComponentCount: Int,
+        evidenceCount: Int,
+        bestSourceTrust: Int
+    ) -> Int {
+        let breadth = min(30, supplierCount / 3) + min(20, componentCount / 25)
+        let criticality = min(20, criticalComponentCount * 2) + min(15, scarceCriticalComponentCount * 3)
+        let investor = min(15, publicExposureCount * 3)
+        let evidence = min(10, evidenceCount / 20) + (bestSourceTrust >= 70 ? 5 : 0)
+        return min(100, breadth + criticality + investor + evidence)
+    }
+
+    private static func countryExposureSignals(
+        supplierCount: Int,
+        publicExposureCount: Int,
+        criticalComponentCount: Int,
+        scarceCriticalComponentCount: Int,
+        qualifiedSourceCount: Int,
+        bestSourceTrust: Int
+    ) -> [String] {
+        var signals: [String] = []
+        if supplierCount >= 50 {
+            signals.append("broad supplier base")
+        }
+        if publicExposureCount > 0 {
+            signals.append("\(publicExposureCount) public exposure\(publicExposureCount == 1 ? "" : "s")")
+        }
+        if scarceCriticalComponentCount > 0 {
+            signals.append("\(scarceCriticalComponentCount) scarce critical categor\(scarceCriticalComponentCount == 1 ? "y" : "ies")")
+        } else if criticalComponentCount > 0 {
+            signals.append("\(criticalComponentCount) critical categor\(criticalComponentCount == 1 ? "y" : "ies")")
+        }
+        if qualifiedSourceCount > 0 {
+            signals.append("\(qualifiedSourceCount) regulator/cert/filing source\(qualifiedSourceCount == 1 ? "" : "s")")
         }
         if bestSourceTrust >= 70 {
             signals.append("high-trust source")
