@@ -5,10 +5,11 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 ## Completed
 
 - Native macOS SwiftUI app shell with sidebar navigation and three-column graph/inspector layout.
-- Local SQLite graph store with GRDB migrations, FTS5 entity search, deterministic IDs, demo seeding, and data policy validation.
+- Local SQLite graph store with GRDB migrations, FTS5 entity search, deterministic IDs, demo/public seeding, and data policy validation.
 - Core models for entities, relationships, evidence, sources, components, certifications, confidence tiers, import jobs, claim drafts, and graph snapshots.
 - Required relationship predicates and confidence tiers.
 - Deterministic confidence scoring engine with evidence type bases and documented modifiers.
+- Public starter seed with 60+ ANS Online Buyers Guide supplier-directory entities, mirrored under `data/public`.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, and relationship-type filters.
 - Edge inspector with confidence and evidence trail.
@@ -25,7 +26,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, public seed coverage, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 
@@ -48,4 +49,4 @@ swift test
 sh scripts/build-app.sh
 ```
 
-Runtime checks should confirm launch, demo graph rendering, search, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+Runtime checks should confirm launch, public seed company count, graph rendering, search, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.

@@ -29,6 +29,8 @@ Relationship predicates include:
 
 Direct relationships and inferred relationships are separate. Inferred edges should use `likely_related_to` and are hidden by default in the graph UI.
 
+Supplier-directory rows use `listed_capability`. Treat them as evidence that a company appears in an open directory category, not as evidence of a direct supply contract or formal qualification. Stronger claims should be modeled with more specific predicates such as `supplies_component`, `certified_for`, `contracted_by`, or `participates_in_project` and backed by matching public evidence.
+
 ## Evidence
 
 Every non-demo relationship must have at least one evidence row. Evidence rows link a relationship to a source and can include a short quote, page number, section title, evidence type, and confidence delta. Company profiles roll evidence up across nearby relationships and sort it by source trust, relationship confidence, and recency.

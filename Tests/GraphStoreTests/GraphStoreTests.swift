@@ -11,8 +11,12 @@ final class GraphStoreTests: XCTestCase {
         try database.seedDemoIfNeeded()
 
         let entities = try database.entities()
-        XCTAssertGreaterThanOrEqual(entities.count, 5)
+        XCTAssertGreaterThanOrEqual(entities.count, 65)
+        XCTAssertGreaterThanOrEqual(entities.filter { $0.entityType == .company }.count, 60)
         XCTAssertFalse(try database.components().isEmpty)
+        XCTAssertNotNil(try database.entity(id: "company:westinghouse-electric-co-llc"))
+        XCTAssertNotNil(try database.entity(id: "company:framatome-inc"))
+        XCTAssertNotNil(try database.entity(id: "company:mirion-technologies-inc"))
 
         let graph = try database.loadGraph()
         XCTAssertGreaterThan(graph.nodes.count, 0)
@@ -22,7 +26,30 @@ final class GraphStoreTests: XCTestCase {
 
         let search = try database.searchEntities("Forge")
         XCTAssertEqual(search.first?.canonicalName, "Atlas Forge Works")
+        let supplierSearch = try database.searchEntities("Westinghouse")
+        XCTAssertEqual(supplierSearch.first?.canonicalName, "Westinghouse Electric Co. LLC")
         XCTAssertTrue(try database.validateEvidenceCoverage().isEmpty)
+    }
+
+    func testPublicSeedCSVDocumentsANSStarterCompanies() throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let seedURL = packageRoot.appendingPathComponent("data/public/ans_buyers_guide_companies.csv")
+        let contents = try String(contentsOf: seedURL, encoding: .utf8)
+        let lines = contents.split(whereSeparator: \.isNewline).map(String.init)
+
+        XCTAssertGreaterThanOrEqual(lines.count, 65)
+        XCTAssertEqual(
+            lines.first,
+            "id,canonical_name,entity_type,public_status,ticker,exchange,relationship_predicate,component_id,source_id,source_url,access_date,evidence_note"
+        )
+        XCTAssertTrue(contents.contains("company:westinghouse-electric-co-llc,Westinghouse Electric Co. LLC"))
+        XCTAssertTrue(contents.contains("company:framatome-inc,Framatome Inc."))
+        XCTAssertTrue(contents.contains("company:mirion-technologies-inc,\"Mirion Technologies, Inc.\",company,public,MIR,NYSE"))
+        XCTAssertTrue(contents.contains(",https://www.ans.org/news/bg,2026-06-22,"))
+        XCTAssertFalse(contents.contains("https://www.ans.org/news/bg/,"))
     }
 
     func testDemoSeedRefreshesMigratedInvestorMetadata() throws {

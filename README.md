@@ -16,6 +16,7 @@ The app is built for research workflows, not stock recommendations. It helps use
 - Node inspector with company evidence sorted by source strength, edge inspector, source-quality evidence panel, component taxonomy, public-equity research list, watchlist notes, research-card export, and evidence-backed graph export.
 - Optional manually entered market-cap metadata, qualified-source filtering, and range filtering for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Deterministic confidence scoring.
+- Public starter seed with 60+ supplier entities from the ANS Online Buyers Guide, modeled as directory-listed capabilities rather than direct supplier claims.
 - Synthetic demo dataset clearly marked as demo data.
 - XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding, migrations, evidence validation, import atomicity, watchlist persistence, and export.
 
@@ -56,7 +57,7 @@ The app stores its default database at:
 
 ## Data policy
 
-Only public, redistributable, source-backed metadata belongs in this repository.
+Only public, redistributable, source-backed metadata belongs in this repository. The checked-in public starter seed lives in [data/public/ans_buyers_guide_companies.csv](data/public/ans_buyers_guide_companies.csv).
 
 - Do not add paid database content.
 - Do not add leaked procurement data, private audit files, restricted files, or export-controlled technical details.
@@ -84,7 +85,7 @@ Imported claims are reviewed before database writes.
 ```text
 Sources/App              macOS app entry point
 Sources/CoreModels       domain models and enums
-Sources/GraphStore       GRDB migrations, repositories, demo seed, import/export persistence
+Sources/GraphStore       GRDB migrations, repositories, demo/public seeds, import/export persistence
 Sources/GraphEngine      graph snapshot, filters, force layout, pathfinding
 Sources/ImportPipeline   CSV/JSON imports, claim normalization, review queue
 Sources/DataSources      v0.1 source adapter stubs
@@ -92,7 +93,7 @@ Sources/Scoring          confidence and source quality scoring
 Sources/Views            SwiftUI screens and graph canvas
 Sources/Utilities        deterministic IDs, URL normalization, CSV parsing, date parsing
 Tests                    unit and integration tests
-data                     demo package, schemas, dictionaries, import templates
+data                     demo and public seed packages, schemas, dictionaries, import templates
 docs                     product spec, technical spec, data model, source policy, scoring, audit, contribution guide
 .github                  pull request template
 ```

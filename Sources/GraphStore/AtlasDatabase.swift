@@ -274,31 +274,56 @@ public final class AtlasDatabase: @unchecked Sendable {
                 arguments: ["source:demo:synthetic-not-public-fact"]
             ) ?? false
         }
+        let hasPublicSeedSource = try dbQueue.read { db in
+            try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS(SELECT 1 FROM sources WHERE id = ?)",
+                arguments: ["source:ans:online-buyers-guide"]
+            ) ?? false
+        }
         let isFirstSeed = count == 0
-        guard isFirstSeed || hasDemoSource else { return }
+        let shouldSeedDemo = isFirstSeed || hasDemoSource
+        let shouldSeedPublicDirectory = isFirstSeed || !hasPublicSeedSource
+        guard shouldSeedDemo || shouldSeedPublicDirectory else { return }
 
         try dbQueue.write { db in
-            let demo = DemoDataset.make()
-            for component in demo.components {
+            let demo = shouldSeedDemo ? DemoDataset.make() : nil
+            let publicSeed = shouldSeedPublicDirectory ? PublicSeedDataset.make() : nil
+            for component in demo?.components ?? [] {
                 try Self.insertComponent(component, db: db)
             }
-            for certification in demo.certifications {
+            for component in publicSeed?.components ?? [] {
+                try Self.insertComponent(component, db: db)
+            }
+            for certification in demo?.certifications ?? [] {
                 try Self.insertCertification(certification, db: db)
             }
-            for source in demo.sources {
+            for source in demo?.sources ?? [] {
                 try Self.insertSource(source, db: db)
             }
-            for entity in demo.entities {
+            for source in publicSeed?.sources ?? [] {
+                try Self.insertSource(source, db: db)
+            }
+            for entity in demo?.entities ?? [] {
                 try Self.insertEntity(entity, db: db)
             }
-            for relationship in demo.relationships {
+            for entity in publicSeed?.entities ?? [] {
+                try Self.insertEntity(entity, db: db)
+            }
+            for relationship in demo?.relationships ?? [] {
                 try Self.insertRelationship(relationship, db: db)
             }
-            for evidence in demo.evidence {
+            for relationship in publicSeed?.relationships ?? [] {
+                try Self.insertRelationship(relationship, db: db)
+            }
+            for evidence in demo?.evidence ?? [] {
+                try Self.insertEvidence(evidence, db: db)
+            }
+            for evidence in publicSeed?.evidence ?? [] {
                 try Self.insertEvidence(evidence, db: db)
             }
             if isFirstSeed {
-                for watchlistItem in demo.watchlist {
+                for watchlistItem in demo?.watchlist ?? [] {
                     try Self.insertWatchlistItem(watchlistItem, db: db)
                 }
             }
