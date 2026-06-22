@@ -97,6 +97,50 @@ public struct PublicEquityCandidate: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct ComponentBottleneckSummary: Identifiable, Hashable, Sendable {
+    public var id: String { component.id }
+    public var component: Component
+    public var supplierCount: Int
+    public var publicCompanyCount: Int
+    public var relationshipCount: Int
+    public var evidenceCount: Int
+    public var qualifiedSourceCount: Int
+    public var bestSourceTrust: Int
+    public var averageConfidence: Int
+    public var criticalityScore: Int
+    public var bottleneckScore: Int
+    public var topPublicCompanies: [Entity]
+    public var signals: [String]
+
+    public init(
+        component: Component,
+        supplierCount: Int,
+        publicCompanyCount: Int,
+        relationshipCount: Int,
+        evidenceCount: Int,
+        qualifiedSourceCount: Int,
+        bestSourceTrust: Int,
+        averageConfidence: Int,
+        criticalityScore: Int,
+        bottleneckScore: Int,
+        topPublicCompanies: [Entity] = [],
+        signals: [String] = []
+    ) {
+        self.component = component
+        self.supplierCount = supplierCount
+        self.publicCompanyCount = publicCompanyCount
+        self.relationshipCount = relationshipCount
+        self.evidenceCount = evidenceCount
+        self.qualifiedSourceCount = qualifiedSourceCount
+        self.bestSourceTrust = bestSourceTrust
+        self.averageConfidence = averageConfidence
+        self.criticalityScore = criticalityScore
+        self.bottleneckScore = bottleneckScore
+        self.topPublicCompanies = topPublicCompanies
+        self.signals = signals
+    }
+}
+
 public struct AtlasCoverageStats: Hashable, Sendable {
     public var companyCount: Int
     public var publicCompanyCount: Int
@@ -711,6 +755,264 @@ public final class AtlasDatabase: @unchecked Sendable {
                 return lhs.entity.canonicalName.localizedStandardCompare(rhs.entity.canonicalName) == .orderedAscending
             }
         }
+    }
+
+    public func componentBottleneckSummaries(minimumConfidence: Int = 50, limit: Int = 40) throws -> [ComponentBottleneckSummary] {
+        try dbQueue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                WITH component_relationships AS (
+                    SELECT r.id AS relationship_id,
+                           r.object_component_id AS component_id,
+                           r.subject_entity_id AS supplier_id,
+                           r.confidence_score
+                    FROM relationships r
+                    JOIN entities supplier ON supplier.id = r.subject_entity_id
+                    WHERE r.object_component_id IS NOT NULL
+                      AND supplier.entity_type = 'company'
+                      AND r.confidence_score >= ?
+                      AND COALESCE(r.relationship_scope, '') != 'demo'
+                ),
+                supplier_stats AS (
+                    SELECT component_id,
+                           COUNT(DISTINCT supplier_id) AS supplier_count,
+                           COUNT(DISTINCT relationship_id) AS relationship_count,
+                           CAST(ROUND(AVG(confidence_score)) AS INTEGER) AS average_confidence
+                    FROM component_relationships
+                    GROUP BY component_id
+                ),
+                evidence_stats AS (
+                    SELECT cr.component_id,
+                           COUNT(DISTINCT ev.id) AS evidence_count,
+                           COALESCE(MAX(s.trust_level), 0) AS best_source_trust,
+                           COUNT(DISTINCT CASE
+                               WHEN s.source_type IN ('regulator', 'standards_body', 'filing')
+                                OR ev.evidence_type IN ('regulatory_inspection', 'company_filing', 'certification_record')
+                               THEN ev.id END
+                           ) AS qualified_source_count
+                    FROM component_relationships cr
+                    LEFT JOIN evidence ev ON ev.relationship_id = cr.relationship_id
+                    LEFT JOIN sources s ON s.id = ev.source_id
+                    GROUP BY cr.component_id
+                ),
+                public_exposures AS (
+                    SELECT cr.component_id,
+                           cr.supplier_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN entities public_supplier ON public_supplier.id = cr.supplier_id
+                    WHERE public_supplier.public_status = 'public'
+                    UNION
+                    SELECT cr.component_id,
+                           exposure.subject_entity_id AS entity_id
+                    FROM component_relationships cr
+                    JOIN relationships exposure ON exposure.object_entity_id = cr.supplier_id
+                    JOIN entities public_entity ON public_entity.id = exposure.subject_entity_id
+                    WHERE exposure.relationship_scope = ?
+                      AND public_entity.entity_type = 'company'
+                      AND public_entity.public_status = 'public'
+                ),
+                public_stats AS (
+                    SELECT component_id,
+                           COUNT(DISTINCT entity_id) AS public_company_count
+                    FROM public_exposures
+                    GROUP BY component_id
+                )
+                SELECT c.*,
+                       ss.supplier_count,
+                       COALESCE(ps.public_company_count, 0) AS public_company_count,
+                       ss.relationship_count,
+                       COALESCE(es.evidence_count, 0) AS evidence_count,
+                       COALESCE(es.qualified_source_count, 0) AS qualified_source_count,
+                       COALESCE(es.best_source_trust, 0) AS best_source_trust,
+                       COALESCE(ss.average_confidence, 0) AS average_confidence
+                FROM supplier_stats ss
+                JOIN components c ON c.id = ss.component_id
+                LEFT JOIN evidence_stats es ON es.component_id = ss.component_id
+                LEFT JOIN public_stats ps ON ps.component_id = ss.component_id
+                """, arguments: [minimumConfidence, PublicMarketSeedDataset.scope])
+
+            var summaries = rows.map { row in
+                let component = Self.component(from: row)
+                let supplierCount: Int = row["supplier_count"]
+                let publicCompanyCount: Int = row["public_company_count"]
+                let relationshipCount: Int = row["relationship_count"]
+                let evidenceCount: Int = row["evidence_count"]
+                let qualifiedSourceCount: Int = row["qualified_source_count"]
+                let bestSourceTrust: Int = row["best_source_trust"]
+                let averageConfidence: Int = row["average_confidence"]
+                let criticalityScore = Self.componentCriticalityScore(component)
+                let evidenceStrength = Self.componentEvidenceStrength(
+                    evidenceCount: evidenceCount,
+                    qualifiedSourceCount: qualifiedSourceCount,
+                    bestSourceTrust: bestSourceTrust,
+                    averageConfidence: averageConfidence
+                )
+                let baseScore = BottleneckScorer().score(
+                    componentCriticality: criticalityScore,
+                    evidenceStrength: evidenceStrength,
+                    supplierCount: supplierCount
+                )
+                let publicExposureBonus = min(12, publicCompanyCount * 3)
+                let bottleneckScore = min(100, baseScore + publicExposureBonus)
+                return ComponentBottleneckSummary(
+                    component: component,
+                    supplierCount: supplierCount,
+                    publicCompanyCount: publicCompanyCount,
+                    relationshipCount: relationshipCount,
+                    evidenceCount: evidenceCount,
+                    qualifiedSourceCount: qualifiedSourceCount,
+                    bestSourceTrust: bestSourceTrust,
+                    averageConfidence: averageConfidence,
+                    criticalityScore: criticalityScore,
+                    bottleneckScore: bottleneckScore,
+                    signals: Self.componentBottleneckSignals(
+                        supplierCount: supplierCount,
+                        publicCompanyCount: publicCompanyCount,
+                        qualifiedSourceCount: qualifiedSourceCount,
+                        bestSourceTrust: bestSourceTrust,
+                        criticalityScore: criticalityScore
+                    )
+                )
+            }
+            summaries.sort { lhs, rhs in
+                if lhs.bottleneckScore != rhs.bottleneckScore { return lhs.bottleneckScore > rhs.bottleneckScore }
+                if lhs.publicCompanyCount != rhs.publicCompanyCount { return lhs.publicCompanyCount > rhs.publicCompanyCount }
+                if lhs.supplierCount != rhs.supplierCount { return lhs.supplierCount < rhs.supplierCount }
+                if lhs.bestSourceTrust != rhs.bestSourceTrust { return lhs.bestSourceTrust > rhs.bestSourceTrust }
+                return lhs.component.name.localizedStandardCompare(rhs.component.name) == .orderedAscending
+            }
+
+            return try summaries.prefix(limit).map { summary in
+                var copy = summary
+                copy.topPublicCompanies = try Self.topPublicCompanies(
+                    forComponentID: summary.component.id,
+                    minimumConfidence: minimumConfidence,
+                    limit: 4,
+                    db: db
+                )
+                return copy
+            }
+        }
+    }
+
+    private static func topPublicCompanies(forComponentID componentID: String, minimumConfidence: Int, limit: Int, db: Database) throws -> [Entity] {
+        let rows = try Row.fetchAll(db, sql: """
+            WITH public_entities AS (
+                SELECT e.id
+                FROM relationships r
+                JOIN entities e ON e.id = r.subject_entity_id
+                WHERE r.object_component_id = ?
+                  AND r.confidence_score >= ?
+                  AND e.entity_type = 'company'
+                  AND e.public_status = 'public'
+                UNION
+                SELECT public_entity.id
+                FROM relationships exposure
+                JOIN entities public_entity ON public_entity.id = exposure.subject_entity_id
+                JOIN relationships supplier_relationship ON supplier_relationship.subject_entity_id = exposure.object_entity_id
+                WHERE exposure.relationship_scope = ?
+                  AND public_entity.entity_type = 'company'
+                  AND public_entity.public_status = 'public'
+                  AND supplier_relationship.object_component_id = ?
+                  AND supplier_relationship.confidence_score >= ?
+            )
+            SELECT e.*
+            FROM public_entities pe
+            JOIN entities e ON e.id = pe.id
+            ORDER BY COALESCE(e.bottleneck_score, 0) DESC,
+                     COALESCE(e.evidence_strength, 0) DESC,
+                     e.canonical_name
+            LIMIT ?
+            """, arguments: [
+                componentID,
+                minimumConfidence,
+                PublicMarketSeedDataset.scope,
+                componentID,
+                minimumConfidence,
+                limit
+            ])
+        return rows.map(Self.entity(from:))
+    }
+
+    private static func componentCriticalityScore(_ component: Component) -> Int {
+        let text = [
+            component.name,
+            component.systemArea,
+            component.description
+        ]
+            .compactMap { $0 }
+            .joined(separator: " ")
+            .lowercased()
+
+        let weightedTerms: [(term: String, score: Int)] = [
+            ("reactor coolant pump", 98),
+            ("reactor vessel", 98),
+            ("steam generator", 96),
+            ("control rod", 95),
+            ("pressure vessel", 94),
+            ("nuclear fuel", 94),
+            ("zirconium", 92),
+            ("relief valve", 92),
+            ("safety valve", 92),
+            ("heavy water", 90),
+            ("containment", 88),
+            ("large forging", 88),
+            ("forging", 86),
+            ("heat exchanger", 84),
+            ("coolant", 84),
+            ("pump", 82),
+            ("valve", 80),
+            ("radiation", 80),
+            ("seismic", 78),
+            ("instrumentation", 78),
+            ("nondestructive", 76),
+            ("detector", 76),
+            ("testing", 70),
+            ("quality assurance", 70)
+        ]
+        return weightedTerms
+            .filter { text.contains($0.term) }
+            .map(\.score)
+            .max() ?? 50
+    }
+
+    private static func componentEvidenceStrength(
+        evidenceCount: Int,
+        qualifiedSourceCount: Int,
+        bestSourceTrust: Int,
+        averageConfidence: Int
+    ) -> Int {
+        let evidenceDepth = min(20, evidenceCount)
+        let qualifiedBonus = qualifiedSourceCount > 0 ? 12 : 0
+        let score = Int(Double(averageConfidence) * 0.45 + Double(bestSourceTrust) * 0.35) + evidenceDepth + qualifiedBonus
+        return max(0, min(100, score))
+    }
+
+    private static func componentBottleneckSignals(
+        supplierCount: Int,
+        publicCompanyCount: Int,
+        qualifiedSourceCount: Int,
+        bestSourceTrust: Int,
+        criticalityScore: Int
+    ) -> [String] {
+        var signals: [String] = []
+        if supplierCount <= 5 {
+            signals.append("scarce supplier set")
+        } else if supplierCount <= 15 {
+            signals.append("limited supplier set")
+        }
+        if publicCompanyCount > 0 {
+            signals.append("\(publicCompanyCount) public exposure\(publicCompanyCount == 1 ? "" : "s")")
+        }
+        if qualifiedSourceCount > 0 {
+            signals.append("\(qualifiedSourceCount) regulator/cert/filing source\(qualifiedSourceCount == 1 ? "" : "s")")
+        }
+        if criticalityScore >= 85 {
+            signals.append("high criticality terms")
+        }
+        if bestSourceTrust >= 70 {
+            signals.append("high-trust source")
+        }
+        return signals
     }
 
     private static func componentFilterTokens(_ query: String?) -> [String] {

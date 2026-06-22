@@ -144,6 +144,7 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(model.coverageStats.publicCompanyCount, PublicMarketSeedDataset.listingCount)
         XCTAssertGreaterThanOrEqual(model.coverageStats.marketLinkedCompanyCount, 130)
         XCTAssertEqual(model.publicEquityCandidates.map(\.researchScore), model.publicEquityCandidates.map(\.researchScore).sorted(by: >))
+        XCTAssertFalse(model.componentBottlenecks.isEmpty)
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:northstar-utility" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:aecon" })
         XCTAssertTrue(model.publicEquityCandidates.contains { $0.entity.id == "company:deep-fission" })
@@ -182,6 +183,18 @@ final class AtlasAppModelTests: XCTestCase {
         let thermo = try XCTUnwrap(model.publicEquityCandidates.first { $0.entity.id == "company:thermo-fisher-scientific" })
         XCTAssertGreaterThan(thermo.researchScore, 0)
         XCTAssertTrue(thermo.rankingSignals.contains { $0.contains("regulator/cert/filing") })
+
+        let bottleneck = try XCTUnwrap(model.componentBottlenecks.first { $0.publicCompanyCount > 0 })
+        model.focusComponentBottleneck(bottleneck)
+        XCTAssertEqual(model.filters.componentIDs, [bottleneck.component.id])
+        XCTAssertEqual(model.publicEquityComponentQuery, bottleneck.component.name)
+        XCTAssertEqual(model.selectedSection, .graph)
+        XCTAssertFalse(model.graph.edges.isEmpty)
+        XCTAssertTrue(model.graph.edges.allSatisfy { $0.targetID == bottleneck.component.id })
+
+        model.researchPublicExposure(bottleneck)
+        XCTAssertEqual(model.publicEquityComponentQuery, bottleneck.component.name)
+        XCTAssertEqual(model.selectedSection, .home)
     }
 
     func testImportFileLoadsLocalHTMLSourceDraft() throws {

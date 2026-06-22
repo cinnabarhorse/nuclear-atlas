@@ -97,6 +97,7 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var selectedEntityEvidenceDetails: [EvidenceDetail] = []
     @Published public private(set) var selectedEntityRelationships: [RelationshipSummary] = []
     @Published public private(set) var publicEquityCandidates: [PublicEquityCandidate] = []
+    @Published public private(set) var componentBottlenecks: [ComponentBottleneckSummary] = []
     @Published public private(set) var duplicateCandidates: [EntityMergeCandidate] = []
     @Published public var reviewQueue = ImportReviewQueue()
     @Published public var filters = GraphFilters()
@@ -372,6 +373,7 @@ public final class AtlasAppModel: ObservableObject {
             requiresQualifiedSource: publicEquityRequiresQualifiedSource,
             componentQuery: publicEquityComponentQuery
         )
+        componentBottlenecks = try database.componentBottleneckSummaries(minimumConfidence: filters.minimumConfidence)
         duplicateCandidates = try database.duplicateEntityCandidates()
     }
 
@@ -387,6 +389,27 @@ public final class AtlasAppModel: ObservableObject {
     public func applyPublicEquityComponentFilter(_ query: String) {
         publicEquityComponentQuery = query
         applyPublicEquityFilters()
+    }
+
+    public func focusComponentBottleneck(_ summary: ComponentBottleneckSummary) {
+        filters.componentIDs = [summary.component.id]
+        filters.selectedEntityID = nil
+        selectedEntity = nil
+        selectedRelationship = nil
+        evidenceDetails = []
+        selectedEntityEvidenceDetails = []
+        selectedEntityRelationships = []
+        searchQuery = ""
+        publicEquityComponentQuery = summary.component.name
+        applyFilters()
+        selectedSection = .graph
+        statusMessage = "Focused \(summary.component.name)"
+    }
+
+    public func researchPublicExposure(_ summary: ComponentBottleneckSummary) {
+        publicEquityComponentQuery = summary.component.name
+        applyPublicEquityFilters()
+        selectedSection = .home
     }
 
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {

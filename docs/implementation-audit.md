@@ -14,12 +14,14 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - NRC vendor QA inspection seed with 25 official report rows, accession-numbered source documents, `inspected_by` relationships, and `regulatory_inspection` evidence.
 - ASME Certificate Holder Search seed with 402 active nuclear `N`, `N3`, `NPT`, `NS`, and `NV` certificate records, standards-body source metadata, five certification nodes, `certified_for` relationships, and `certification_record` evidence.
 - Reactor project/design starter seed with Vogtle Units 3 and 4/AP1000, Sizewell C/EPR, Darlington SMR/BWRX-300, Kemmerer Unit 1/Natrium, named owner/operator/developer/participant context, and pathfinding coverage for Doosan, Aecon, TerraPower, and Bechtel project-design workflows.
+- Combined bundled seed coverage of 873 company entities, 134 market-linked company exposures, 2,457 component categories, 30,206 relationships, 30,205 evidence rows, and 1,081 source records before user imports.
 - Synthetic demo data under `data/demo`, clearly scoped as demo data.
 - Home coverage stats and a searchable Companies directory that expose full company, ticker-linked market coverage, evidence, and source counts separately from the visible graph subset.
 - Graph explorer with Canvas rendering, pan, zoom, categorized local search, live search highlighting, node selection, edge selection, country, component, confidence score/tier, public/private, inferred-link, relationship-type filters, and graph scale controls for Auto, 2k, 10k, and 25k matched-edge views so the full public seed can be explored beyond the initial canvas slice.
 - Edge inspector with confidence and evidence trail.
 - Company profile with investor fields, component exposure, certifications, partners, projects, source-backed relationship summaries, and evidence sorted by source strength.
-- Component taxonomy view.
+- Component bottleneck lens that ranks categories by supplier scarcity, criticality terms, source strength, and public issuer exposure, with direct actions to focus the graph or filter the public-equity research list.
+- Component taxonomy view with search and graph-filter selection.
 - Watchlist notes, tags, open questions, persistence, and Markdown research-card export.
 - CSV and JSON importers.
 - Editable import review queue with shared store/UI validation, accept, reject, and single-transaction write with no partial writes on invalid accepted drafts.
@@ -31,7 +33,7 @@ This audit maps the product spec to the current v0.1 implementation. It is inten
 - Checked-in `NuclearSupplyAtlas.xcodeproj` with a shared scheme that builds the SwiftPM app bundle.
 - Docs for data model, data sources, source quality, confidence scoring, contribution flow, product scope, and technical architecture.
 - Pull request template and CSV claim-draft template for source-backed data contributions.
-- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
+- XCTest coverage for utilities, parsing, categorized search, source adapter contracts, confidence scoring, bottleneck summaries, pathfinding, migrations, public seed coverage, user-scaled graph snapshots, data policy validation, import atomicity, evidence-backed exports, public equity candidates, company evidence ordering, and duplicate merges.
 
 ## Deferred Beyond v0.1
 
@@ -52,6 +54,7 @@ The implementation should be considered accepted only after these commands pass 
 swift build
 swift test
 sh scripts/build-app.sh
+xcodebuild -project NuclearSupplyAtlas.xcodeproj -scheme NuclearSupplyAtlas -configuration Debug build
 ```
 
-Runtime checks should confirm launch, public seed company/category/relationship counts, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
+Runtime checks should confirm launch, public seed company/category/relationship counts, component bottleneck actions, graph rendering with hidden-edge count, search over the full seed, node profile, edge evidence, confidence filtering, CSV review draft editing, accepted import write, watchlist persistence, and graph export.
