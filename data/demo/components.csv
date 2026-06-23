@@ -1,0 +1,5 @@
+id,name,parent_component_id,system_area,description
+component:large-forgings,Large forgings,,Primary components,Heavy forged parts used in pressure boundary and rotating equipment supply chains.
+component:nuclear-grade-valves,Nuclear-grade valves,,Balance of plant,
+component:qualification-testing,Qualification testing,,Quality assurance,
+component:instrumentation-and-control,Instrumentation and control,,Control systems,

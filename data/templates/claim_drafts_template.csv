@@ -1,0 +1,2 @@
+subject_name,predicate,object_name,component_name,certification_name,source_title,source_url,publisher,evidence_type,quote,confidence_score
+Demo Pump Analytics,supplies_component,,Reactor coolant pump,,Sample local CSV import,https://example.invalid/local-import,Nuclear Supply Atlas demo dataset,industry_directory,Synthetic CSV import row for review queue testing.,52

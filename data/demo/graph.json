@@ -1,0 +1,18 @@
+{
+  "claims": [
+    {
+      "id": "draft:demo-json",
+      "subjectName": "Demo Pump Analytics",
+      "predicate": "supplies_component",
+      "componentName": "Reactor coolant pump",
+      "sourceTitle": "Sample local JSON import",
+      "sourceURL": "https://example.invalid/local-json-import",
+      "publisher": "Nuclear Supply Atlas demo dataset",
+      "evidenceType": "industry_directory",
+      "quote": "Synthetic JSON import row for review queue testing.",
+      "confidenceScore": 52,
+      "status": "pending",
+      "validationErrors": []
+    }
+  ]
+}

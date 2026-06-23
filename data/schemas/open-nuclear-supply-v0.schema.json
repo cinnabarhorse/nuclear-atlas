@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/open-nuclear-supply-v0.schema.json",
+  "title": "Open Nuclear Supply v0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "claims": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/claimDraft" }
+    },
+    "entities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/entity" }
+    },
+    "relationships": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relationship" }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "components": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/component" }
+    },
+    "certifications": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/certification" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_:-]+$",
+      "minLength": 3
+    },
+    "date": {
+      "type": "string",
+      "minLength": 4
+    },
+    "predicate": {
+      "type": "string",
+      "enum": [
+        "supplies_to",
+        "contracted_by",
+        "certified_for",
+        "listed_capability",
+        "inspected_by",
+        "owns",
+        "operates",
+        "supplies_component",
+        "participates_in_project",
+        "uses_reactor_design",
+        "mentions",
+        "likely_related_to"
+      ]
+    },
+    "entityType": {
+      "type": "string",
+      "enum": [
+        "company",
+        "subsidiary",
+        "facility",
+        "reactor_project",
+        "reactor_design",
+        "component",
+        "certification",
+        "source_document",
+        "country",
+        "security",
+        "unknown"
+      ]
+    },
+    "publicStatus": {
+      "type": "string",
+      "enum": ["public", "private", "state_owned", "subsidiary", "unknown"]
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["regulator", "standards_body", "filing", "press_release", "directory", "company_website", "article", "user_note", "demo"]
+    },
+    "evidenceType": {
+      "type": "string",
+      "enum": [
+        "regulatory_inspection",
+        "company_filing",
+        "contract_announcement",
+        "certification_record",
+        "industry_directory",
+        "company_website",
+        "press_release",
+        "generic_article",
+        "user_note",
+        "demo"
+      ]
+    },
+    "confidenceTier": {
+      "type": "string",
+      "enum": ["verified_direct", "strong_public_evidence", "qualified_or_capable", "weak_inferred", "unverified"]
+    },
+    "reviewStatus": {
+      "type": "string",
+      "enum": ["unreviewed", "accepted", "rejected", "needs_review"]
+    },
+    "claimDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjectName", "predicate", "sourceTitle", "publisher", "evidenceType"],
+      "anyOf": [
+        { "required": ["objectName"] },
+        { "required": ["componentName"] },
+        { "required": ["certificationName"] }
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "subjectName": { "type": "string", "minLength": 1 },
+        "subjectEntityID": { "$ref": "#/$defs/id" },
+        "predicate": { "$ref": "#/$defs/predicate" },
+        "objectName": { "type": "string", "minLength": 1 },
+        "objectEntityID": { "$ref": "#/$defs/id" },
+        "componentName": { "type": "string", "minLength": 1 },
+        "componentID": { "$ref": "#/$defs/id" },
+        "certificationName": { "type": "string", "minLength": 1 },
+        "certificationID": { "$ref": "#/$defs/id" },
+        "sourceTitle": { "type": "string", "minLength": 1 },
+        "sourceURL": { "type": "string", "format": "uri" },
+        "publisher": { "type": "string", "minLength": 1 },
+        "evidenceType": { "$ref": "#/$defs/evidenceType" },
+        "quote": { "type": "string" },
+        "confidenceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "error"] },
+        "validationErrors": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "canonical_name", "entity_type", "public_status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "canonical_name": { "type": "string", "minLength": 1 },
+        "entity_type": { "$ref": "#/$defs/entityType" },
+        "country_code": { "type": "string" },
+        "website_url": { "type": "string", "format": "uri" },
+        "public_status": { "$ref": "#/$defs/publicStatus" },
+        "ticker": { "type": "string" },
+        "exchange": { "type": "string" },
+        "parent_entity_id": { "$ref": "#/$defs/id" },
+        "description": { "type": "string" },
+        "nuclear_exposure_note": { "type": "string" },
+        "bottleneck_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "evidence_strength": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "component_criticality": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "manual_market_cap_usd": { "type": "integer", "minimum": 0 },
+        "investability_note": { "type": "string" },
+        "open_questions": { "type": "string" }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subject_entity_id", "predicate", "confidence_score", "confidence_tier", "review_status"],
+      "anyOf": [
+        { "required": ["object_entity_id"] },
+        { "required": ["object_component_id"] },
+        { "required": ["object_certification_id"] },
+        { "required": ["object_text"] }
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "subject_entity_id": { "$ref": "#/$defs/id" },
+        "predicate": { "$ref": "#/$defs/predicate" },
+        "object_entity_id": { "$ref": "#/$defs/id" },
+        "object_component_id": { "$ref": "#/$defs/id" },
+        "object_certification_id": { "$ref": "#/$defs/id" },
+        "object_text": { "type": "string" },
+        "relationship_scope": { "type": "string" },
+        "confidence_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "confidence_tier": { "$ref": "#/$defs/confidenceTier" },
+        "review_status": { "$ref": "#/$defs/reviewStatus" },
+        "first_seen_date": { "$ref": "#/$defs/date" },
+        "last_seen_date": { "$ref": "#/$defs/date" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "relationship_id", "source_id", "evidence_type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "relationship_id": { "$ref": "#/$defs/id" },
+        "source_id": { "$ref": "#/$defs/id" },
+        "evidence_type": { "$ref": "#/$defs/evidenceType" },
+        "quote": { "type": "string" },
+        "page_number": { "type": "integer", "minimum": 1 },
+        "section_title": { "type": "string" },
+        "confidence_delta": { "type": "integer" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "source_type", "publisher", "access_date"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1 },
+        "source_type": { "$ref": "#/$defs/sourceType" },
+        "publisher": { "type": "string", "minLength": 1 },
+        "author": { "type": "string" },
+        "publication_date": { "$ref": "#/$defs/date" },
+        "access_date": { "$ref": "#/$defs/date" },
+        "url": { "type": "string", "format": "uri" },
+        "accession_number": { "type": "string" },
+        "license_note": { "type": "string" },
+        "archive_path": { "type": "string" },
+        "trust_level": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "parent_component_id": { "$ref": "#/$defs/id" },
+        "system_area": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "certification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "issuer": { "type": "string" },
+        "description": { "type": "string" },
+        "source_url": { "type": "string", "format": "uri" }
+      }
+    }
+  }
+}

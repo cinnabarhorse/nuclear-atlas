@@ -1,0 +1,172 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXAggregateTarget section */
+		8B1F090E2D23A00100A11A01 /* NuclearSupplyAtlas */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = 8B1F09162D23A00100A11A01 /* Build configuration list for PBXAggregateTarget "NuclearSupplyAtlas" */;
+			buildPhases = (
+				8B1F09102D23A00100A11A01 /* Build App Bundle */,
+			);
+			dependencies = (
+			);
+			name = NuclearSupplyAtlas;
+			productName = NuclearSupplyAtlas;
+		};
+/* End PBXAggregateTarget section */
+
+/* Begin PBXFileReference section */
+		8B1F09012D23A00100A11A01 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
+		8B1F09022D23A00100A11A01 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		8B1F09032D23A00100A11A01 /* Sources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sources; sourceTree = "<group>"; };
+		8B1F09042D23A00100A11A01 /* Tests */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Tests; sourceTree = "<group>"; };
+		8B1F09052D23A00100A11A01 /* data */ = {isa = PBXFileReference; lastKnownFileType = folder; path = data; sourceTree = "<group>"; };
+		8B1F09062D23A00100A11A01 /* docs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = docs; sourceTree = "<group>"; };
+		8B1F09072D23A00100A11A01 /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
+		8B1F09082D23A00100A11A01 /* CONTRIBUTING.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONTRIBUTING.md; sourceTree = "<group>"; };
+		8B1F09092D23A00100A11A01 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		8B1F08FF2D23A00100A11A01 = {
+			isa = PBXGroup;
+			children = (
+				8B1F09012D23A00100A11A01 /* Package.swift */,
+				8B1F09032D23A00100A11A01 /* Sources */,
+				8B1F09042D23A00100A11A01 /* Tests */,
+				8B1F09052D23A00100A11A01 /* data */,
+				8B1F09062D23A00100A11A01 /* docs */,
+				8B1F09072D23A00100A11A01 /* scripts */,
+				8B1F09022D23A00100A11A01 /* README.md */,
+				8B1F09082D23A00100A11A01 /* CONTRIBUTING.md */,
+				8B1F09092D23A00100A11A01 /* LICENSE */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXProject section */
+		8B1F08FE2D23A00100A11A01 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					8B1F090E2D23A00100A11A01 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+				};
+			};
+			buildConfigurationList = 8B1F090A2D23A00100A11A01 /* Build configuration list for PBXProject "NuclearSupplyAtlas" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 8B1F08FF2D23A00100A11A01;
+			productRefGroup = 8B1F08FF2D23A00100A11A01;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8B1F090E2D23A00100A11A01 /* NuclearSupplyAtlas */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		8B1F09102D23A00100A11A01 /* Build App Bundle */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build App Bundle";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Build/NuclearSupplyAtlas.app",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\ncd \"${SRCROOT}\"\nsh scripts/build-app.sh\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8B1F090B2D23A00100A11A01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		8B1F090C2D23A00100A11A01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		8B1F09142D23A00100A11A01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		8B1F09152D23A00100A11A01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8B1F090A2D23A00100A11A01 /* Build configuration list for PBXProject "NuclearSupplyAtlas" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B1F090B2D23A00100A11A01 /* Debug */,
+				8B1F090C2D23A00100A11A01 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8B1F09162D23A00100A11A01 /* Build configuration list for PBXAggregateTarget "NuclearSupplyAtlas" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B1F09142D23A00100A11A01 /* Debug */,
+				8B1F09152D23A00100A11A01 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8B1F08FE2D23A00100A11A01 /* Project object */;
+}

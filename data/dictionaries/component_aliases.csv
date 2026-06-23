@@ -1,0 +1,5 @@
+alias,component_id
+forgings,component:large-forgings
+valves,component:nuclear-grade-valves
+i&c,component:instrumentation-and-control
+qualification testing,component:qualification-testing

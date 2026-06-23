@@ -1,0 +1,10 @@
+.build/
+Build/
+Package.resolved
+.DS_Store
+DerivedData/
+*.xcuserdata/
+*.xcuserstate
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
