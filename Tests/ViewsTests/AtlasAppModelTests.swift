@@ -114,6 +114,27 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertEqual(path.nodeIDs.last, "reactor_design:ap1000")
     }
 
+    func testPathfinderPickerOptionsAreCappedAndPreserveSelection() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertGreaterThan(model.filteredPathStartOptions.count, model.visiblePathStartOptions.count)
+        XCTAssertLessThanOrEqual(model.visiblePathStartOptions.count, 121)
+        XCTAssertGreaterThan(model.filteredPathTargetOptions.count, model.visiblePathTargetOptions.count)
+        XCTAssertLessThanOrEqual(model.visiblePathTargetOptions.count, 121)
+
+        let selectedStart = try XCTUnwrap(model.filteredPathStartOptions.last)
+        model.pathStartID = selectedStart.id
+        XCTAssertTrue(model.visiblePathStartOptions.contains { $0.id == selectedStart.id })
+        XCTAssertLessThanOrEqual(model.visiblePathStartOptions.count, 121)
+
+        let selectedTarget = try XCTUnwrap(model.filteredPathTargetOptions.last)
+        model.pathEndID = selectedTarget.id
+        XCTAssertTrue(model.visiblePathTargetOptions.contains { $0.id == selectedTarget.id })
+        XCTAssertLessThanOrEqual(model.visiblePathTargetOptions.count, 121)
+    }
+
     func testPathfinderCanTraceAdvancedProjectDesigns() throws {
         let database = try AtlasDatabase.inMemory()
         let model = AtlasAppModel(database: database)

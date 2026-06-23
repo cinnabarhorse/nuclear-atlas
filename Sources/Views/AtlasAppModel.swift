@@ -150,6 +150,14 @@ public final class AtlasAppModel: ObservableObject {
         Self.filteredEndpointOptions(pathTargetOptions, query: pathEndQuery)
     }
 
+    public var visiblePathStartOptions: [Entity] {
+        Self.limitedEntities(filteredPathStartOptions, selectedID: pathStartID)
+    }
+
+    public var visiblePathTargetOptions: [PathEndpointOption] {
+        Self.limitedEndpointOptions(filteredPathTargetOptions, selectedID: pathEndID)
+    }
+
     public func start() {
         do {
             try database.seedDemoIfNeeded()
@@ -180,10 +188,20 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func reloadGraph() throws {
+        graph = try database.loadGraph(filters: activeGraphFilters())
+    }
+
+    private func reloadGraphIfNeeded() throws {
+        let activeFilters = activeGraphFilters()
+        guard graph.id != activeFilters.filterHash else { return }
+        graph = try database.loadGraph(filters: activeFilters)
+    }
+
+    private func activeGraphFilters() -> GraphFilters {
         var activeFilters = filters
         activeFilters.searchQuery = searchQuery
         activeFilters.selectedEntityID = selectedEntity?.id
-        graph = try database.loadGraph(filters: activeFilters)
+        return activeFilters
     }
 
     public func refreshSearchResults() {
@@ -210,6 +228,7 @@ public final class AtlasAppModel: ObservableObject {
     }
 
     public func applyGraphEdgeLimit(_ edgeLimit: GraphEdgeLimit) {
+        guard filters.edgeLimit != edgeLimit else { return }
         filters.edgeLimit = edgeLimit
         do {
             try reloadGraph()
@@ -263,7 +282,7 @@ public final class AtlasAppModel: ObservableObject {
             evidenceDetails = []
             selectedEntityEvidenceDetails = try database.entityEvidenceDetails(entityID: id)
             selectedEntityRelationships = try database.relationshipSummaries(entityID: id)
-            try reloadGraph()
+            try reloadGraphIfNeeded()
             selectedSection = .graph
         } catch {
             report(error)
@@ -283,7 +302,7 @@ public final class AtlasAppModel: ObservableObject {
             selectedEntityRelationships = []
             selectedEntityEvidenceDetails = []
             evidenceDetails = try database.evidenceDetails(relationshipID: id)
-            try reloadGraph()
+            try reloadGraphIfNeeded()
             selectedSection = .graph
         } catch {
             report(error)
@@ -297,7 +316,12 @@ public final class AtlasAppModel: ObservableObject {
         selectedEntityEvidenceDetails = []
         selectedEntityRelationships = []
         filters.selectedEntityID = nil
-        applyFilters()
+        do {
+            try reloadGraphIfNeeded()
+            statusMessage = "\(graph.stats.nodeCount) nodes, \(graph.stats.edgeCount) edges"
+        } catch {
+            report(error)
+        }
     }
 
     public func importFile(url: URL) {
@@ -793,6 +817,30 @@ public final class AtlasAppModel: ObservableObject {
                 entity.countryCode ?? ""
             ])
         }
+    }
+
+    private static let pathPickerOptionLimit = 120
+
+    private static func limitedEntities(_ entities: [Entity], selectedID: String) -> [Entity] {
+        guard entities.count > pathPickerOptionLimit else { return entities }
+        var visible = Array(entities.prefix(pathPickerOptionLimit))
+        if !selectedID.isEmpty,
+           !visible.contains(where: { $0.id == selectedID }),
+           let selected = entities.first(where: { $0.id == selectedID }) {
+            visible.append(selected)
+        }
+        return visible
+    }
+
+    private static func limitedEndpointOptions(_ options: [PathEndpointOption], selectedID: String) -> [PathEndpointOption] {
+        guard options.count > pathPickerOptionLimit else { return options }
+        var visible = Array(options.prefix(pathPickerOptionLimit))
+        if !selectedID.isEmpty,
+           !visible.contains(where: { $0.id == selectedID }),
+           let selected = options.first(where: { $0.id == selectedID }) {
+            visible.append(selected)
+        }
+        return visible
     }
 
     private static func filteredEndpointOptions(_ options: [PathEndpointOption], query: String) -> [PathEndpointOption] {

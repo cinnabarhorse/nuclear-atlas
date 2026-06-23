@@ -2,7 +2,7 @@ import CoreGraphics
 import GraphEngine
 import SwiftUI
 
-struct GraphCanvasView: View {
+struct GraphCanvasView: View, Equatable {
     var snapshot: GraphSnapshot
     var selectedNodeID: String?
     var selectedEdgeID: String?
@@ -18,6 +18,13 @@ struct GraphCanvasView: View {
     @State private var nodeDragOrigin: GraphPosition?
     @State private var lastTappedNodeID: String?
     @State private var lastTapDate = Date.distantPast
+
+    nonisolated static func == (lhs: GraphCanvasView, rhs: GraphCanvasView) -> Bool {
+        lhs.snapshot.id == rhs.snapshot.id
+            && lhs.snapshot.generatedAt == rhs.snapshot.generatedAt
+            && lhs.selectedNodeID == rhs.selectedNodeID
+            && lhs.selectedEdgeID == rhs.selectedEdgeID
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -87,12 +94,13 @@ struct GraphCanvasView: View {
     }
 
     private func draw(context: GraphicsContext, size: CGSize) {
-        let nodesByID = Dictionary(uniqueKeysWithValues: snapshot.nodes.map { ($0.id, $0) })
+        let pointsByID = screenPointsByNodeID(size: size)
+        let highlightedNodeCount = snapshot.nodes.reduce(0) { count, node in
+            count + (node.isHighlighted ? 1 : 0)
+        }
 
         for edge in snapshot.edges {
-            guard let source = nodesByID[edge.sourceID], let target = nodesByID[edge.targetID] else { continue }
-            let a = screenPoint(for: nodePosition(source), size: size)
-            let b = screenPoint(for: nodePosition(target), size: size)
+            guard let a = pointsByID[edge.sourceID], let b = pointsByID[edge.targetID] else { continue }
             var path = Path()
             path.move(to: a)
             path.addLine(to: b)
@@ -116,9 +124,8 @@ struct GraphCanvasView: View {
             }
         }
 
-        let highlightedNodeCount = snapshot.nodes.filter(\.isHighlighted).count
         for node in snapshot.nodes {
-            let point = screenPoint(for: nodePosition(node), size: size)
+            guard let point = pointsByID[node.id] else { continue }
             let radius = CGFloat(12 + min(10, node.degree * 2)) * max(0.85, zoom * 0.5)
             let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
             if node.isHighlighted {
@@ -152,8 +159,8 @@ struct GraphCanvasView: View {
     }
 
     private func hitTest(location: CGPoint, size: CGSize) {
-        let nodesByID = Dictionary(uniqueKeysWithValues: snapshot.nodes.map { ($0.id, $0) })
-        if let node = hitNode(location: location, size: size) {
+        let pointsByID = screenPointsByNodeID(size: size)
+        if let node = hitNode(location: location, pointsByID: pointsByID) {
             let now = Date()
             if node.id == lastTappedNodeID, now.timeIntervalSince(lastTapDate) < 0.35 {
                 onFocusNode(node.id)
@@ -167,33 +174,50 @@ struct GraphCanvasView: View {
             return
         }
 
-        let candidate = snapshot.edges.min { lhs, rhs in
-            guard let lhsA = nodesByID[lhs.sourceID], let lhsB = nodesByID[lhs.targetID],
-                  let rhsA = nodesByID[rhs.sourceID], let rhsB = nodesByID[rhs.targetID] else {
-                return false
+        var candidate: GraphEdge?
+        var candidateDistance = CGFloat.greatestFiniteMagnitude
+        for edge in snapshot.edges {
+            guard let a = pointsByID[edge.sourceID], let b = pointsByID[edge.targetID] else { continue }
+            let distance = squaredDistanceToSegment(location, a, b)
+            if distance < candidateDistance {
+                candidate = edge
+                candidateDistance = distance
             }
-            return distanceToSegment(location, screenPoint(for: nodePosition(lhsA), size: size), screenPoint(for: nodePosition(lhsB), size: size))
-                < distanceToSegment(location, screenPoint(for: nodePosition(rhsA), size: size), screenPoint(for: nodePosition(rhsB), size: size))
         }
         if let candidate,
-           let a = nodesByID[candidate.sourceID],
-           let b = nodesByID[candidate.targetID],
-           distanceToSegment(location, screenPoint(for: nodePosition(a), size: size), screenPoint(for: nodePosition(b), size: size)) < 12 {
+           let sourcePoint = pointsByID[candidate.sourceID],
+           let targetPoint = pointsByID[candidate.targetID],
+           squaredDistanceToSegment(location, sourcePoint, targetPoint) < 144 {
             onSelectEdge(candidate.id)
         }
     }
 
     private func hitNode(location: CGPoint, size: CGSize) -> GraphNode? {
-        guard let node = snapshot.nodes.min(by: { a, b in
-            distance(location, screenPoint(for: nodePosition(a), size: size)) < distance(location, screenPoint(for: nodePosition(b), size: size))
-        }) else {
-            return nil
+        hitNode(location: location, pointsByID: screenPointsByNodeID(size: size))
+    }
+
+    private func hitNode(location: CGPoint, pointsByID: [String: CGPoint]) -> GraphNode? {
+        var closestNode: GraphNode?
+        var closestDistance = CGFloat.greatestFiniteMagnitude
+        for node in snapshot.nodes {
+            guard let point = pointsByID[node.id] else { continue }
+            let distance = squaredDistance(location, point)
+            if distance < closestDistance {
+                closestNode = node
+                closestDistance = distance
+            }
         }
-        return distance(location, screenPoint(for: nodePosition(node), size: size)) < 28 ? node : nil
+        return closestDistance < 784 ? closestNode : nil
     }
 
     private func nodePosition(_ node: GraphNode) -> GraphPosition {
         pinnedPositions[node.id] ?? node.position
+    }
+
+    private func screenPointsByNodeID(size: CGSize) -> [String: CGPoint] {
+        Dictionary(uniqueKeysWithValues: snapshot.nodes.map { node in
+            (node.id, screenPoint(for: nodePosition(node), size: size))
+        })
     }
 
     private func screenPoint(for position: GraphPosition, size: CGSize) -> CGPoint {
@@ -203,17 +227,19 @@ struct GraphCanvasView: View {
         )
     }
 
-    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        hypot(a.x - b.x, a.y - b.y)
+    private func squaredDistance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let dx = a.x - b.x
+        let dy = a.y - b.y
+        return dx * dx + dy * dy
     }
 
-    private func distanceToSegment(_ point: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+    private func squaredDistanceToSegment(_ point: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
         let dx = b.x - a.x
         let dy = b.y - a.y
-        guard dx != 0 || dy != 0 else { return distance(point, a) }
+        guard dx != 0 || dy != 0 else { return squaredDistance(point, a) }
         let t = max(0, min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy)))
         let projection = CGPoint(x: a.x + t * dx, y: a.y + t * dy)
-        return distance(point, projection)
+        return squaredDistance(point, projection)
     }
 
     private func nodeColor(_ node: GraphNode) -> Color {

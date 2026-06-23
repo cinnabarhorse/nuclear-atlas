@@ -18,6 +18,7 @@ struct GraphExplorerView: View {
                 onSelectEdge: model.selectEdge,
                 onFocusNode: model.focusNode
             )
+            .equatable()
             Divider()
             pathfinder
         }
@@ -90,7 +91,7 @@ struct GraphExplorerView: View {
                             model.updatePathStartQuerySelection()
                         }
                     Picker("From", selection: $model.pathStartID) {
-                        ForEach(model.filteredPathStartOptions) { entity in
+                        ForEach(model.visiblePathStartOptions) { entity in
                             Text(entity.canonicalName).tag(entity.id)
                         }
                     }
@@ -108,7 +109,7 @@ struct GraphExplorerView: View {
                             model.updatePathEndQuerySelection()
                         }
                     Picker("To", selection: $model.pathEndID) {
-                        ForEach(model.filteredPathTargetOptions) { option in
+                        ForEach(model.visiblePathTargetOptions) { option in
                             Text("\(option.label) (\(option.kind.displayName))").tag(option.id)
                         }
                     }

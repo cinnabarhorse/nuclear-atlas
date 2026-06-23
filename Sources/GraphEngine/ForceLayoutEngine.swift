@@ -29,7 +29,16 @@ public struct ForceLayoutEngine: Sendable {
     public func layout(nodes: [GraphNode], edges: [GraphEdge], selectedNodeID: String?, cachedPositions: [String: GraphPosition] = [:]) -> [GraphNode] {
         guard !nodes.isEmpty else { return [] }
 
-        if nodes.count > 1_600 || edges.count > 8_000 {
+        if let cachedLayout = cachedLayoutIfComplete(
+            nodes: nodes,
+            edges: edges,
+            selectedNodeID: selectedNodeID,
+            cachedPositions: cachedPositions
+        ) {
+            return cachedLayout
+        }
+
+        if nodes.count > 700 || edges.count > 8_000 {
             return largeGraphLayout(nodes: nodes, edges: edges, selectedNodeID: selectedNodeID, cachedPositions: cachedPositions)
         }
 
@@ -140,6 +149,37 @@ public struct ForceLayoutEngine: Sendable {
             copy.isSelected = node.id == selectedNodeID
             return copy
         }
+    }
+
+    private func cachedLayoutIfComplete(
+        nodes: [GraphNode],
+        edges: [GraphEdge],
+        selectedNodeID: String?,
+        cachedPositions: [String: GraphPosition]
+    ) -> [GraphNode]? {
+        guard cachedPositions.count >= nodes.count else { return nil }
+
+        var degrees = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, 0) })
+        for edge in edges {
+            if degrees[edge.sourceID] != nil {
+                degrees[edge.sourceID, default: 0] += 1
+            }
+            if degrees[edge.targetID] != nil {
+                degrees[edge.targetID, default: 0] += 1
+            }
+        }
+
+        var laidOutNodes: [GraphNode] = []
+        laidOutNodes.reserveCapacity(nodes.count)
+        for node in nodes {
+            guard let position = cachedPositions[node.id] else { return nil }
+            var copy = node
+            copy.position = node.id == selectedNodeID ? GraphPosition(x: 0, y: 0) : position
+            copy.degree = degrees[node.id, default: 0]
+            copy.isSelected = node.id == selectedNodeID
+            laidOutNodes.append(copy)
+        }
+        return laidOutNodes
     }
 
     private func largeGraphLayout(nodes: [GraphNode], edges: [GraphEdge], selectedNodeID: String?, cachedPositions: [String: GraphPosition]) -> [GraphNode] {

@@ -22,4 +22,31 @@ final class PathFinderTests: XCTestCase {
         XCTAssertEqual(paths.first?.edgeIDs, ["ab", "bc"])
         XCTAssertEqual(paths.first?.minimumConfidence, 70)
     }
+
+    func testForceLayoutReusesCompleteCachedPositions() {
+        let nodes = [
+            GraphNode(id: "a", label: "A", type: .company),
+            GraphNode(id: "b", label: "B", type: .component)
+        ]
+        let edges = [
+            GraphEdge(id: "ab", sourceID: "a", targetID: "b", predicate: .suppliesComponent, confidenceScore: 80)
+        ]
+        let cachedPositions = [
+            "a": GraphPosition(x: 18, y: 24),
+            "b": GraphPosition(x: -32, y: 11)
+        ]
+
+        let laidOut = ForceLayoutEngine(iterations: 90).layout(
+            nodes: nodes,
+            edges: edges,
+            selectedNodeID: "a",
+            cachedPositions: cachedPositions
+        )
+
+        XCTAssertEqual(laidOut.first { $0.id == "a" }?.position, GraphPosition(x: 0, y: 0))
+        XCTAssertEqual(laidOut.first { $0.id == "a" }?.degree, 1)
+        XCTAssertEqual(laidOut.first { $0.id == "a" }?.isSelected, true)
+        XCTAssertEqual(laidOut.first { $0.id == "b" }?.position, cachedPositions["b"])
+        XCTAssertEqual(laidOut.first { $0.id == "b" }?.degree, 1)
+    }
 }
