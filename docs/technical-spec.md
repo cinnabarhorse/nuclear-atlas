@@ -8,18 +8,18 @@
 - Imports: CSV and JSON in v0.1, YAML deferred.
 - Packaging: Swift Package Manager plus `NuclearSupplyAtlas.xcodeproj`. The Xcode project is a thin wrapper that delegates to `scripts/build-app.sh`, while `Package.swift` remains the source of truth.
 - Tests: XCTest.
-- Export: JSON and CSV in v0.1, GraphML deferred.
+- Export: JSON, CSV, GraphML, and Markdown research artifacts in v0.1.
 - Networking: no automatic background crawling in v0.2. Source adapters accept local public files and keep live fetchers disabled unless explicitly implemented later.
 
 ## Architecture
 
 - `Sources/CoreModels`: plain Swift value models and enums for entities, relationships, evidence, sources, imports, confidence tiers, and watchlist data.
-- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, ASME nuclear certificate, and reactor project/design seeding, FTS5 search, user-scaled graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, scored public equity candidates with optional manual market-cap, component-category, and qualified-source filters, computed component bottleneck summaries, regional exposure summaries, and graph/research exports.
+- `Sources/GraphStore`: GRDB migrations, deterministic inserts, demo/public ANS, SEC metadata, NRC vendor-inspection, ASME nuclear certificate, and reactor project/design seeding, FTS5 search, user-scaled graph snapshots, imports, evidence validation, watchlist persistence, duplicate merge, company evidence rollups, scored public equity candidates with optional manual market-cap, component-category, and qualified-source filters, computed component bottleneck summaries, regional exposure summaries, and JSON/CSV/GraphML graph exports.
 - `Sources/GraphEngine`: graph snapshot types, filters, deterministic force layout tuned for larger public snapshots, fast deterministic large-graph placement for 10k/25k edge views, BFS pathfinder for entity-to-entity, entity-to-component, certification, reactor-project, and reactor-design graph targets, and centrality scoring. The app model filters searchable path endpoint controls, runs path queries against a path-focused local graph so canvas search/cap state does not hide valid routes, and loads relationship evidence summaries so each path edge can show source citations and evidence notes inline.
 - `Sources/ImportPipeline`: CSV and JSON importers, claim normalization, entity resolution helpers, review queue, and adapter protocol.
 - `Sources/DataSources`: manual ANS/ASME local CSV adapters, an NRC vendor inspection local CSV adapter, a local SEC EDGAR company ticker JSON adapter, a local saved HTML/PDF/text metadata adapter, and a source adapter registry with no automated scraping.
 - `Sources/Scoring`: confidence scoring, source quality labels, and bottleneck scoring.
-- `Sources/Views`: three-column SwiftUI app shell, graph explorer, company directory, inspectors, evidence trail, import review, component bottleneck lens and taxonomy, regional exposure lens, watchlist, settings, and dashboard.
+- `Sources/Views`: three-column SwiftUI app shell, graph explorer, company directory, inspectors, evidence trail, import review, component bottleneck lens and taxonomy, regional exposure lens, research radar, watchlist action queue, Markdown research/path/brief exports, watchlist, settings, and dashboard.
 
 ## Database
 

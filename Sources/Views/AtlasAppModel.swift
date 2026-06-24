@@ -82,6 +82,79 @@ public struct WatchlistResearchContext: Hashable, Sendable {
     }
 }
 
+public enum ResearchRadarKind: String, CaseIterable, Sendable {
+    case publicIssuer
+    case bottleneck
+    case region
+    case watchlist
+    case dataQuality
+}
+
+public struct ResearchRadarItem: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var kind: ResearchRadarKind
+    public var title: String
+    public var subtitle: String
+    public var metric: String
+    public var detail: String
+    public var systemImage: String
+    public var entityID: String?
+    public var componentID: String?
+    public var countryCode: String?
+
+    public init(
+        id: String,
+        kind: ResearchRadarKind,
+        title: String,
+        subtitle: String,
+        metric: String,
+        detail: String,
+        systemImage: String,
+        entityID: String? = nil,
+        componentID: String? = nil,
+        countryCode: String? = nil
+    ) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.metric = metric
+        self.detail = detail
+        self.systemImage = systemImage
+        self.entityID = entityID
+        self.componentID = componentID
+        self.countryCode = countryCode
+    }
+}
+
+public struct WatchlistActionItem: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var entityID: String
+    public var entityName: String
+    public var title: String
+    public var detail: String
+    public var priority: Int
+    public var systemImage: String
+
+    public init(
+        id: String,
+        entityID: String,
+        entityName: String,
+        title: String,
+        detail: String,
+        priority: Int,
+        systemImage: String
+    ) {
+        self.id = id
+        self.entityID = entityID
+        self.entityName = entityName
+        self.title = title
+        self.detail = detail
+        self.priority = priority
+        self.systemImage = systemImage
+    }
+}
+
 private enum AtlasAppModelError: LocalizedError {
     case invalidMarketCap(String)
     case invertedMarketCapRange
@@ -117,6 +190,8 @@ public final class AtlasAppModel: ObservableObject {
     @Published public private(set) var componentBottlenecks: [ComponentBottleneckSummary] = []
     @Published public private(set) var countryExposures: [CountryExposureSummary] = []
     @Published public private(set) var duplicateCandidates: [EntityMergeCandidate] = []
+    @Published public private(set) var researchRadar: [ResearchRadarItem] = []
+    @Published public private(set) var watchlistActions: [WatchlistActionItem] = []
     @Published public var reviewQueue = ImportReviewQueue()
     @Published public var filters = GraphFilters()
     @Published public var searchQuery = ""
@@ -423,6 +498,7 @@ public final class AtlasAppModel: ObservableObject {
         }
         watchlist = items
         watchlistContext = contexts
+        refreshDerivedResearchSummaries()
     }
 
     public func refreshResearchViews() throws {
@@ -431,6 +507,20 @@ public final class AtlasAppModel: ObservableObject {
         countryExposures = try database.countryExposureSummaries(minimumConfidence: filters.minimumConfidence)
         duplicateCandidates = try database.duplicateEntityCandidates()
         researchMinimumConfidence = filters.minimumConfidence
+        refreshDerivedResearchSummaries()
+    }
+
+    private func refreshDerivedResearchSummaries() {
+        researchRadar = Self.makeResearchRadar(
+            publicEquityCandidates: publicEquityCandidates,
+            componentBottlenecks: componentBottlenecks,
+            countryExposures: countryExposures,
+            watchlist: watchlist,
+            watchlistContext: watchlistContext,
+            duplicateCandidates: duplicateCandidates,
+            coverageStats: coverageStats
+        )
+        watchlistActions = Self.makeWatchlistActions(watchlist: watchlist, contexts: watchlistContext)
     }
 
     public func refreshPublicEquityCandidates() throws {
@@ -447,6 +537,7 @@ public final class AtlasAppModel: ObservableObject {
     public func applyPublicEquityFilters() {
         do {
             try refreshPublicEquityCandidates()
+            refreshDerivedResearchSummaries()
             statusMessage = "Updated public equity research list"
         } catch {
             report(error)
@@ -491,6 +582,29 @@ public final class AtlasAppModel: ObservableObject {
         applyFilters()
         selectedSection = .graph
         statusMessage = "Focused \(summary.countryCode)"
+    }
+
+    public func openRadarItem(_ item: ResearchRadarItem) {
+        if let entityID = item.entityID {
+            selectNode(id: entityID)
+            return
+        }
+        if let componentID = item.componentID,
+           let summary = componentBottlenecks.first(where: { $0.component.id == componentID }) {
+            focusComponentBottleneck(summary)
+            return
+        }
+        if let countryCode = item.countryCode,
+           let summary = countryExposures.first(where: { $0.countryCode == countryCode }) {
+            focusCountryExposure(summary)
+            return
+        }
+        selectedSection = .imports
+        statusMessage = item.title
+    }
+
+    public func openWatchlistAction(_ action: WatchlistActionItem) {
+        selectNode(id: action.entityID)
     }
 
     public func saveWatchlist(entityID: String, thesisNote: String, openQuestions: String, tags: [String]) {
@@ -572,6 +686,55 @@ public final class AtlasAppModel: ObservableObject {
                 .appendingPathComponent("NuclearSupplyAtlasExport", isDirectory: true)
             exportedURLs = try database.exportSnapshot(graph, to: directory)
             statusMessage = "Exported selected graph"
+        } catch {
+            report(error)
+        }
+    }
+
+    public func exportResearchBrief() {
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasBriefs", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let url = directory.appendingPathComponent("research-brief.md")
+            try Self.researchBriefMarkdown(
+                radarItems: researchRadar,
+                publicEquityCandidates: publicEquityCandidates,
+                componentBottlenecks: componentBottlenecks,
+                countryExposures: countryExposures,
+                watchlistActions: watchlistActions,
+                coverageStats: coverageStats,
+                minimumConfidence: filters.minimumConfidence
+            )
+                .write(to: url, atomically: true, encoding: .utf8)
+            exportedURLs = [url]
+            statusMessage = "Exported research brief"
+        } catch {
+            report(error)
+        }
+    }
+
+    public func exportCurrentPathEvidence() {
+        guard !pathResults.isEmpty else {
+            statusMessage = "Find a path before exporting source trails"
+            return
+        }
+
+        do {
+            let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NuclearSupplyAtlasPathCards", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let url = directory.appendingPathComponent("path-evidence.md")
+            try Self.pathEvidenceMarkdown(
+                paths: pathResults,
+                evidenceSummaries: pathEvidenceSummaries,
+                nodeLabel: pathNodeLabel
+            )
+                .write(to: url, atomically: true, encoding: .utf8)
+            exportedURLs = [url]
+            statusMessage = "Exported \(pathResults.count) path source trail(s)"
         } catch {
             report(error)
         }
@@ -695,6 +858,13 @@ public final class AtlasAppModel: ObservableObject {
         } ?? relationship.objectText ?? "Unknown target"
         let subject = allEntities.first(where: { $0.id == relationship.subjectEntityID })?.canonicalName ?? relationship.subjectEntityID
         return "\(subject) \(relationship.predicate.displayName) \(target)"
+    }
+
+    public func pathNodeLabel(_ id: String) -> String {
+        graph.nodes.first(where: { $0.id == id })?.label
+            ?? pathTargetOptions.first(where: { $0.id == id })?.label
+            ?? allEntities.first(where: { $0.id == id })?.canonicalName
+            ?? id
     }
 
     public func parentEntity(for entity: Entity) -> Entity? {
@@ -859,6 +1029,268 @@ public final class AtlasAppModel: ObservableObject {
         values.contains { value in
             value.lowercased().contains(query)
         }
+    }
+
+    private static func makeResearchRadar(
+        publicEquityCandidates: [PublicEquityCandidate],
+        componentBottlenecks: [ComponentBottleneckSummary],
+        countryExposures: [CountryExposureSummary],
+        watchlist: [WatchlistDetail],
+        watchlistContext: [String: WatchlistResearchContext],
+        duplicateCandidates: [EntityMergeCandidate],
+        coverageStats: AtlasCoverageStats
+    ) -> [ResearchRadarItem] {
+        var items: [ResearchRadarItem] = []
+
+        if let candidate = publicEquityCandidates.first {
+            let ticker = [candidate.entity.ticker, candidate.entity.exchange].compactMap(\.self).joined(separator: " / ")
+            items.append(ResearchRadarItem(
+                id: "issuer:\(candidate.entity.id)",
+                kind: .publicIssuer,
+                title: "Public issuer lead",
+                subtitle: candidate.entity.canonicalName,
+                metric: "Score \(candidate.researchScore)",
+                detail: [
+                    ticker.isEmpty ? nil : ticker,
+                    "\(candidate.evidenceCount) evidence rows",
+                    "\(candidate.qualifiedSourceCount) qualified sources",
+                    candidate.componentNames.prefix(3).joined(separator: ", ")
+                ]
+                    .compactMap { $0 }
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " · "),
+                systemImage: "chart.line.uptrend.xyaxis",
+                entityID: candidate.entity.id
+            ))
+        }
+
+        if let summary = componentBottlenecks.first {
+            items.append(ResearchRadarItem(
+                id: "bottleneck:\(summary.component.id)",
+                kind: .bottleneck,
+                title: "Bottleneck lens",
+                subtitle: summary.component.name,
+                metric: "Score \(summary.bottleneckScore)",
+                detail: "\(summary.supplierCount) suppliers · \(summary.publicCompanyCount) public exposures · \(summary.evidenceCount) evidence rows",
+                systemImage: "exclamationmark.triangle",
+                componentID: summary.component.id
+            ))
+        }
+
+        if let summary = countryExposures.first {
+            items.append(ResearchRadarItem(
+                id: "region:\(summary.countryCode)",
+                kind: .region,
+                title: "Regional concentration",
+                subtitle: summary.countryCode,
+                metric: "Score \(summary.exposureScore)",
+                detail: "\(summary.supplierCount) suppliers · \(summary.componentCount) components · \(summary.scarceCriticalComponentCount) scarce critical",
+                systemImage: "globe.americas",
+                countryCode: summary.countryCode
+            ))
+        }
+
+        if let action = makeWatchlistActions(watchlist: watchlist, contexts: watchlistContext).first {
+            items.append(ResearchRadarItem(
+                id: "watchlist:\(action.id)",
+                kind: .watchlist,
+                title: "Watchlist follow-up",
+                subtitle: action.entityName,
+                metric: "Priority \(action.priority)",
+                detail: action.detail,
+                systemImage: "bookmark",
+                entityID: action.entityID
+            ))
+        }
+
+        if let duplicate = duplicateCandidates.first {
+            items.append(ResearchRadarItem(
+                id: "quality:\(duplicate.id)",
+                kind: .dataQuality,
+                title: "Data cleanup",
+                subtitle: "\(duplicate.primary.canonicalName) / \(duplicate.duplicate.canonicalName)",
+                metric: "\(duplicateCandidates.count) candidate(s)",
+                detail: duplicate.reason,
+                systemImage: "wrench.and.screwdriver"
+            ))
+        } else {
+            items.append(ResearchRadarItem(
+                id: "quality:evidence-coverage",
+                kind: .dataQuality,
+                title: "Evidence coverage",
+                subtitle: "\(coverageStats.evidenceCount.formatted()) evidence rows",
+                metric: "\(coverageStats.sourceCount.formatted()) sources",
+                detail: "\(coverageStats.relationshipCount.formatted()) relationships across \(coverageStats.companyCount.formatted()) companies",
+                systemImage: "doc.text.magnifyingglass"
+            ))
+        }
+
+        return Array(items.prefix(5))
+    }
+
+    private static func makeWatchlistActions(
+        watchlist: [WatchlistDetail],
+        contexts: [String: WatchlistResearchContext]
+    ) -> [WatchlistActionItem] {
+        var actions: [WatchlistActionItem] = []
+
+        for detail in watchlist {
+            let entity = detail.entity
+            let context = contexts[entity.id] ?? WatchlistResearchContext()
+
+            if let question = nonEmpty(detail.item.openQuestions) ?? nonEmpty(entity.openQuestions) {
+                actions.append(WatchlistActionItem(
+                    id: "\(entity.id):question",
+                    entityID: entity.id,
+                    entityName: entity.canonicalName,
+                    title: "Answer open question",
+                    detail: shortText(question),
+                    priority: 95,
+                    systemImage: "questionmark.bubble"
+                ))
+            }
+
+            if !context.keyComponents.isEmpty {
+                actions.append(WatchlistActionItem(
+                    id: "\(entity.id):components",
+                    entityID: entity.id,
+                    entityName: entity.canonicalName,
+                    title: "Trace component exposure",
+                    detail: context.keyComponents.prefix(4).joined(separator: ", "),
+                    priority: 85,
+                    systemImage: "shippingbox"
+                ))
+            }
+
+            if let evidence = context.recentEvidence.first {
+                actions.append(WatchlistActionItem(
+                    id: "\(entity.id):evidence",
+                    entityID: entity.id,
+                    entityName: entity.canonicalName,
+                    title: "Review latest evidence",
+                    detail: "\(evidence.source.title) · trust \(evidence.source.trustLevel)",
+                    priority: 75,
+                    systemImage: "doc.text.magnifyingglass"
+                ))
+            }
+
+            if detail.item.userTags.isEmpty {
+                actions.append(WatchlistActionItem(
+                    id: "\(entity.id):tags",
+                    entityID: entity.id,
+                    entityName: entity.canonicalName,
+                    title: "Tag research angle",
+                    detail: "Add tags so this item groups cleanly in exports.",
+                    priority: 55,
+                    systemImage: "tag"
+                ))
+            }
+        }
+
+        return actions.sorted { lhs, rhs in
+            if lhs.priority != rhs.priority {
+                return lhs.priority > rhs.priority
+            }
+            if lhs.entityName != rhs.entityName {
+                return lhs.entityName < rhs.entityName
+            }
+            return lhs.title < rhs.title
+        }
+    }
+
+    private static func researchBriefMarkdown(
+        radarItems: [ResearchRadarItem],
+        publicEquityCandidates: [PublicEquityCandidate],
+        componentBottlenecks: [ComponentBottleneckSummary],
+        countryExposures: [CountryExposureSummary],
+        watchlistActions: [WatchlistActionItem],
+        coverageStats: AtlasCoverageStats,
+        minimumConfidence: Int
+    ) -> String {
+        let radar = radarItems.map { item in
+            "- \(item.title): \(item.subtitle) (\(item.metric)) - \(item.detail)"
+        }.joined(separator: "\n")
+        let issuers = publicEquityCandidates.prefix(8).enumerated().map { offset, candidate in
+            let ticker = [candidate.entity.ticker, candidate.entity.exchange].compactMap(\.self).joined(separator: " / ")
+            return "\(offset + 1). \(candidate.entity.canonicalName)\(ticker.isEmpty ? "" : " (\(ticker))") - score \(candidate.researchScore), \(candidate.evidenceCount) evidence rows"
+        }.joined(separator: "\n")
+        let bottlenecks = componentBottlenecks.prefix(8).enumerated().map { offset, summary in
+            "\(offset + 1). \(summary.component.name) - score \(summary.bottleneckScore), \(summary.supplierCount) suppliers, \(summary.publicCompanyCount) public exposures"
+        }.joined(separator: "\n")
+        let regions = countryExposures.prefix(6).enumerated().map { offset, summary in
+            "\(offset + 1). \(summary.countryCode) - score \(summary.exposureScore), \(summary.supplierCount) suppliers, \(summary.componentCount) components"
+        }.joined(separator: "\n")
+        let actions = watchlistActions.prefix(8).map { action in
+            "- \(action.entityName): \(action.title) - \(action.detail)"
+        }.joined(separator: "\n")
+
+        return """
+        # Nuclear Supply Atlas Research Brief
+
+        Exported: \(DateParsing.requiredString(Date()))
+        Minimum confidence: \(minimumConfidence)
+        Catalog: \(coverageStats.companyCount.formatted()) companies, \(coverageStats.relationshipCount.formatted()) relationships, \(coverageStats.evidenceCount.formatted()) evidence rows, \(coverageStats.sourceCount.formatted()) sources
+
+        ## Research Radar
+        \(radar.isEmpty ? "No radar items available yet." : radar)
+
+        ## Public Issuer Leads
+        \(issuers.isEmpty ? "No public issuer candidates match the current filters." : issuers)
+
+        ## Component Bottlenecks
+        \(bottlenecks.isEmpty ? "No component bottlenecks match the current filters." : bottlenecks)
+
+        ## Regional Concentrations
+        \(regions.isEmpty ? "No country-backed exposure summaries match the current filters." : regions)
+
+        ## Watchlist Action Queue
+        \(actions.isEmpty ? "No watchlist follow-up actions yet." : actions)
+
+        This brief is a research aid, not an investment recommendation.
+        """
+    }
+
+    private static func pathEvidenceMarkdown(
+        paths: [GraphPath],
+        evidenceSummaries: [String: PathEvidenceSummary],
+        nodeLabel: (String) -> String
+    ) -> String {
+        let pathRows = paths.enumerated().map { offset, path in
+            let route = path.nodeIDs.map(nodeLabel).joined(separator: " -> ")
+            let edges = path.edgeIDs.map { edgeID in
+                guard let summary = evidenceSummaries[edgeID] else {
+                    return "- \(edgeID): no source trail loaded"
+                }
+                let evidence = summary.evidenceDetails.prefix(3).map { detail in
+                    "  - \(detail.source.title) (\(detail.source.publisher), trust \(detail.source.trustLevel))\(detail.evidence.quote.map { " - \($0)" } ?? "")"
+                }.joined(separator: "\n")
+                return """
+                - \(summary.label)
+                  - Relationship ID: \(edgeID)
+                  - Confidence: \(summary.relationship.confidenceScore) (\(summary.relationship.confidenceTier.displayName))
+                \(evidence.isEmpty ? "  - No evidence rows found." : evidence)
+                """
+            }.joined(separator: "\n")
+
+            return """
+            ## Path \(offset + 1)
+            Route: \(route)
+            Minimum confidence: \(path.minimumConfidence)
+
+            \(edges)
+            """
+        }.joined(separator: "\n")
+
+        return """
+        # Path Evidence Source Trail
+
+        Exported: \(DateParsing.requiredString(Date()))
+        Paths: \(paths.count)
+
+        \(pathRows)
+
+        This card is a source trail, not an investment recommendation.
+        """
     }
 
     private static func researchCardMarkdown(
@@ -1054,5 +1486,12 @@ public final class AtlasAppModel: ObservableObject {
     private static func nonEmpty(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == false ? trimmed : nil
+    }
+
+    private static func shortText(_ value: String, maxLength: Int = 120) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > maxLength else { return trimmed }
+        let endIndex = trimmed.index(trimmed.startIndex, offsetBy: maxLength)
+        return "\(trimmed[..<endIndex])..."
     }
 }

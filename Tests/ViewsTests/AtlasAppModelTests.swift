@@ -375,4 +375,60 @@ final class AtlasAppModelTests: XCTestCase {
         XCTAssertTrue(markdown.contains("Synthetic demo data"))
         XCTAssertTrue(markdown.contains("Evidence note: Synthetic demo claim"))
     }
+
+    func testResearchRadarWatchlistActionsAndBriefExport() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        XCTAssertEqual(model.researchRadar.count, 5)
+        XCTAssertTrue(model.researchRadar.contains { $0.kind == .publicIssuer })
+        XCTAssertTrue(model.researchRadar.contains { $0.kind == .bottleneck })
+        XCTAssertTrue(model.researchRadar.contains { $0.kind == .region })
+        XCTAssertTrue(model.researchRadar.contains { $0.kind == .watchlist })
+        XCTAssertTrue(model.researchRadar.contains { $0.kind == .dataQuality })
+
+        XCTAssertTrue(model.watchlistActions.contains { action in
+            action.entityID == "company:atlas-forge-works" && action.title == "Answer open question"
+        })
+        XCTAssertTrue(model.watchlistActions.contains { action in
+            action.entityID == "company:atlas-forge-works" && action.title == "Trace component exposure"
+        })
+        XCTAssertEqual(model.watchlistActions.map(\.priority), model.watchlistActions.map(\.priority).sorted(by: >))
+
+        let watchlistRadar = try XCTUnwrap(model.researchRadar.first { $0.kind == .watchlist })
+        model.openRadarItem(watchlistRadar)
+        XCTAssertEqual(model.selectedEntity?.id, "company:atlas-forge-works")
+
+        model.exportResearchBrief()
+
+        let url = try XCTUnwrap(model.exportedURLs.first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let markdown = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("# Nuclear Supply Atlas Research Brief"))
+        XCTAssertTrue(markdown.contains("## Research Radar"))
+        XCTAssertTrue(markdown.contains("## Watchlist Action Queue"))
+        XCTAssertTrue(markdown.contains("Atlas Forge Works"))
+        XCTAssertTrue(markdown.contains("not an investment recommendation"))
+    }
+
+    func testPathEvidenceExportWritesCurrentSourceTrail() throws {
+        let database = try AtlasDatabase.inMemory()
+        let model = AtlasAppModel(database: database)
+        model.start()
+
+        model.pathStartID = "company:doosan-enerbility"
+        model.pathEndID = "reactor_design:ap1000"
+        model.findPath()
+        model.exportCurrentPathEvidence()
+
+        let url = try XCTUnwrap(model.exportedURLs.first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let markdown = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("# Path Evidence Source Trail"))
+        XCTAssertTrue(markdown.contains("Doosan Enerbility"))
+        XCTAssertTrue(markdown.contains("AP1000"))
+        XCTAssertTrue(markdown.contains("Relationship ID:"))
+        XCTAssertTrue(markdown.contains("not an investment recommendation"))
+    }
 }

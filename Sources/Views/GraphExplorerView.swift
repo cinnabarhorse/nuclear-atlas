@@ -124,6 +124,13 @@ struct GraphExplorerView: View {
                 } label: {
                     Label("Find", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                 }
+                Button {
+                    model.exportCurrentPathEvidence()
+                } label: {
+                    Label("Export", systemImage: "doc.text")
+                }
+                .disabled(model.pathResults.isEmpty)
+                .help("Export current path source trail")
             }
 
             if !model.pathResults.isEmpty {

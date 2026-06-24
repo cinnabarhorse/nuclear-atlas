@@ -2137,6 +2137,7 @@ public final class AtlasDatabase: @unchecked Sendable {
         let relationshipsURL = directory.appendingPathComponent("relationships.csv")
         let evidenceURL = directory.appendingPathComponent("evidence.csv")
         let sourcesURL = directory.appendingPathComponent("sources.csv")
+        let graphMLURL = directory.appendingPathComponent("selected-graph.graphml")
         try CSV.encode(rows: nodeRows, headers: ["id", "label", "type", "public_status", "country_code", "degree"]).write(to: nodesURL, atomically: true, encoding: .utf8)
         try CSV.encode(rows: edgeRows, headers: ["id", "source_id", "target_id", "predicate", "confidence_score", "confidence_tier", "source_count", "source_titles"]).write(to: edgesURL, atomically: true, encoding: .utf8)
         try CSV.encode(
@@ -2158,7 +2159,62 @@ public final class AtlasDatabase: @unchecked Sendable {
                 "access_date", "url", "accession_number", "license_note", "archive_path", "trust_level"
             ]
         ).write(to: sourcesURL, atomically: true, encoding: .utf8)
-        return [jsonURL, nodesURL, edgesURL, relationshipsURL, evidenceURL, sourcesURL]
+        try Self.graphML(snapshot: snapshot).write(to: graphMLURL, atomically: true, encoding: .utf8)
+        return [jsonURL, nodesURL, edgesURL, relationshipsURL, evidenceURL, sourcesURL, graphMLURL]
+    }
+
+    static func graphML(snapshot: GraphSnapshot) -> String {
+        let nodes = snapshot.nodes.map { node in
+            """
+              <node id="\(xmlEscaped(node.id))">
+                <data key="label">\(xmlEscaped(node.label))</data>
+                <data key="type">\(xmlEscaped(node.type.rawValue))</data>
+                <data key="public_status">\(xmlEscaped(node.publicStatus.rawValue))</data>
+                <data key="country_code">\(xmlEscaped(node.countryCode ?? ""))</data>
+                <data key="degree">\(node.degree)</data>
+              </node>
+            """
+        }.joined(separator: "\n")
+        let edges = snapshot.edges.map { edge in
+            """
+              <edge id="\(xmlEscaped(edge.id))" source="\(xmlEscaped(edge.sourceID))" target="\(xmlEscaped(edge.targetID))">
+                <data key="predicate">\(xmlEscaped(edge.predicate.rawValue))</data>
+                <data key="confidence_score">\(edge.confidenceScore)</data>
+                <data key="confidence_tier">\(xmlEscaped(edge.confidenceTier.rawValue))</data>
+                <data key="source_count">\(edge.sourceCount)</data>
+                <data key="source_titles">\(xmlEscaped(edge.sourceTitles.joined(separator: "; ")))</data>
+              </edge>
+            """
+        }.joined(separator: "\n")
+
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+          <key id="label" for="node" attr.name="label" attr.type="string"/>
+          <key id="type" for="node" attr.name="type" attr.type="string"/>
+          <key id="public_status" for="node" attr.name="public_status" attr.type="string"/>
+          <key id="country_code" for="node" attr.name="country_code" attr.type="string"/>
+          <key id="degree" for="node" attr.name="degree" attr.type="int"/>
+          <key id="predicate" for="edge" attr.name="predicate" attr.type="string"/>
+          <key id="confidence_score" for="edge" attr.name="confidence_score" attr.type="int"/>
+          <key id="confidence_tier" for="edge" attr.name="confidence_tier" attr.type="string"/>
+          <key id="source_count" for="edge" attr.name="source_count" attr.type="int"/>
+          <key id="source_titles" for="edge" attr.name="source_titles" attr.type="string"/>
+          <graph id="selected-graph" edgedefault="directed">
+        \(nodes)
+        \(edges)
+          </graph>
+        </graphml>
+        """
+    }
+
+    private static func xmlEscaped(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
     }
 
     public func validateEvidenceCoverage() throws -> [StoreValidationError] {

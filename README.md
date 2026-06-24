@@ -13,10 +13,11 @@ The app is built for research workflows, not stock recommendations. It helps use
 - CSV and JSON claim import with an editable human review queue.
 - Store-enforced import validation with accepted writes in a single SQLite transaction and no partial writes on invalid drafts.
 - Duplicate entity candidate detection and merge from the import review screen.
-- Node inspector with parent/issuer linkage, a compact ticker research trail, company evidence sorted by source strength, selected-company research-card export, edge inspector with selected-relationship evidence-card export, source-quality evidence panel, full company directory, dedicated public-issuer research list with CSV/Markdown export, component bottleneck lens, regional exposure lens, component taxonomy, watchlist notes, watchlist research-card export, and evidence-backed graph export.
+- Node inspector with parent/issuer linkage, a compact ticker research trail, company evidence sorted by source strength, selected-company research-card export, edge inspector with selected-relationship evidence-card export, source-quality evidence panel, full company directory, dedicated public-issuer research list with CSV/Markdown export, component bottleneck lens, regional exposure lens, component taxonomy, watchlist notes, watchlist action queue, watchlist research-card export, and evidence-backed graph export.
+- Home research radar that surfaces the top issuer, bottleneck, regional, watchlist, and data-quality signals from the current local atlas state.
 - Optional manually entered market-cap metadata, component-category filtering, qualified-source filtering, range filtering, deterministic research scores, and evidence-signal labels for public-equity research lists; the app does not fetch or calculate live financial metrics.
 - Combined bundled seed coverage currently loads 979 company entities, 249 market-linked company exposures, 2,492 component categories, 30,363 relationships, 30,362 evidence rows, and 1,084 source records before user imports.
-- Relationship pathfinder with searchable endpoint controls, edge confidence, and inline source citations/evidence notes; path searches build a focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
+- Relationship pathfinder with searchable endpoint controls, edge confidence, inline source citations/evidence notes, and Markdown path source-trail export; path searches build a focused local graph from the selected endpoints, so useful paths can be found even when the visible canvas is searched, filtered, or capped.
 - Deterministic confidence scoring.
 - Public ANS Online Buyers Guide seed with 640 supplier profiles, 638 unique company entities after duplicate-name collapse, 2,452 product/service categories, and 29,614 directory-listed capability edges; the Home and Companies views show full catalog counts separately from the default graph canvas slice.
 - SEC public company ticker/exchange enrichment for 232 market rows: 181 direct issuer matches plus 51 review-needed public-parent exposure leads, modeled as source-backed metadata rather than live financial data.
@@ -27,7 +28,8 @@ The app is built for research workflows, not stock recommendations. It helps use
 - NEI Supply Chain Map seed with 36 new-nuclear component-map rows for nuclear island, turbine island, balance-of-plant, and construction/service component navigation.
 - IAEA PRIS seed with official United States reactor-statistics references for Vogtle Units 3 and 4 project context.
 - Synthetic demo dataset clearly marked as demo data.
-- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding with source-trail loading, migrations, evidence validation, import atomicity, watchlist persistence, selected research cards, relationship evidence cards, public issuer list export, and graph export.
+- Research brief export for offline daily review, combining radar signals, public issuer leads, bottleneck components, regional concentrations, and watchlist follow-ups.
+- XCTest coverage for IDs, URL normalization, CSV/JSON parsing, categorized search, source adapter contracts, entity resolution, scoring, BFS pathfinding with source-trail loading and export, migrations, evidence validation, import atomicity, watchlist persistence and action queues, selected research cards, relationship evidence cards, public issuer list export, research brief export, and JSON/CSV/GraphML graph export.
 
 ## Build and run
 

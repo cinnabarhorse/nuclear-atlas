@@ -5,6 +5,41 @@ struct WatchlistView: View {
 
     var body: some View {
         List {
+            if !model.watchlistActions.isEmpty {
+                Section("Action Queue") {
+                    ForEach(model.watchlistActions) { action in
+                        Button {
+                            model.openWatchlistAction(action)
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: action.systemImage)
+                                    .foregroundStyle(.blue)
+                                    .frame(width: 18)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack {
+                                        Text(action.entityName)
+                                            .font(.subheadline.bold())
+                                        Text("P\(action.priority)")
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2)
+                                            .background(.quaternary)
+                                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                                    }
+                                    Text(action.title)
+                                        .font(.caption.bold())
+                                    Text(action.detail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
             ForEach(model.watchlist) { detail in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {

@@ -707,14 +707,15 @@ final class GraphStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let urls = try database.exportSnapshot(snapshot, to: directory)
-        XCTAssertEqual(urls.count, 6)
+        XCTAssertEqual(urls.count, 7)
         XCTAssertEqual(Set(urls.map(\.lastPathComponent)), [
             "selected-graph.json",
             "nodes.csv",
             "edges.csv",
             "relationships.csv",
             "evidence.csv",
-            "sources.csv"
+            "sources.csv",
+            "selected-graph.graphml"
         ])
         for url in urls {
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
@@ -740,5 +741,11 @@ final class GraphStoreTests: XCTestCase {
         let sourcesCSV = try String(contentsOf: directory.appendingPathComponent("sources.csv"), encoding: .utf8)
         XCTAssertTrue(sourcesCSV.contains("title,source_type,publisher"))
         XCTAssertTrue(sourcesCSV.contains("Nuclear Supply Atlas demo dataset"))
+
+        let graphML = try String(contentsOf: directory.appendingPathComponent("selected-graph.graphml"), encoding: .utf8)
+        XCTAssertTrue(graphML.contains("<graphml"))
+        XCTAssertTrue(graphML.contains("<key id=\"confidence_score\""))
+        XCTAssertTrue(graphML.contains("rel:demo:atlas-forge-large-forgings"))
+        XCTAssertTrue(graphML.contains("Synthetic demo data - not a public supplier claim"))
     }
 }
