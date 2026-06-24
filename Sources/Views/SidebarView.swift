@@ -196,6 +196,11 @@ struct SidebarView: View {
                     } label: {
                         Label("Export graph", systemImage: "square.and.arrow.up")
                     }
+                    Button {
+                        model.exportResearchBrief()
+                    } label: {
+                        Label("Export brief", systemImage: "doc.text")
+                    }
                 }
             }
 

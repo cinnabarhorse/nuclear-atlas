@@ -17,6 +17,11 @@ struct SettingsView: View {
                 } label: {
                     Label("Export selected graph", systemImage: "square.and.arrow.up")
                 }
+                Button {
+                    model.exportResearchBrief()
+                } label: {
+                    Label("Export research brief", systemImage: "doc.text")
+                }
             }
 
             Section("Exports") {
